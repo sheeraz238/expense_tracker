@@ -1,30 +1,61 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:expense_tracker/core/theme/app_text_styles.dart';
+import 'package:expense_tracker/core/theme/app_theme.dart';
+import 'package:expense_tracker/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:expense_tracker/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('AppShell renders 3 tabs and switches placeholder screens', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const PocketLedgerApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // NavigationBar has all 3 destinations.
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Analytics'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Default tab is Home.
+    expect(find.text('Safe to spend today'), findsOneWidget);
+    expect(find.text('No expenses yet'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Switch to Analytics tab.
+    await tester.tap(find.text('Analytics'));
+    await tester.pumpAndSettle();
+    expect(find.text('No insights yet'), findsOneWidget);
+
+    // Switch to Settings tab.
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preferences coming soon'), findsOneWidget);
+
+    // Switch back to Home tab.
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('No expenses yet'), findsOneWidget);
+  });
+
+  test('Themes use expected calm neutral base surfaces', () {
+    expect(AppTheme.light.brightness, Brightness.light);
+    expect(AppTheme.light.scaffoldBackgroundColor, const Color(0xFFF8FAFC));
+    expect(AppTheme.light.colorScheme.surface, const Color(0xFFF8FAFC));
+
+    expect(AppTheme.dark.brightness, Brightness.dark);
+    expect(AppTheme.dark.scaffoldBackgroundColor, const Color(0xFF0F172A));
+    expect(AppTheme.dark.colorScheme.surface, const Color(0xFF0F172A));
+  });
+
+  test('AppTextStyles.tabular enables tabularFigures once', () {
+    final styled = AppTextStyles.tabular(const TextStyle(fontSize: 16));
+    expect(styled.fontFeatures, contains(const FontFeature.tabularFigures()));
+
+    final doubleStyled = AppTextStyles.tabular(styled);
+    expect(
+      doubleStyled.fontFeatures
+          ?.where((feature) => feature == const FontFeature.tabularFigures())
+          .length,
+      1,
+    );
   });
 }

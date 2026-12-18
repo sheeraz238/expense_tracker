@@ -11,10 +11,10 @@ Rule: Complete ONE phase at a time. Run `flutter analyze`, `flutter test`, test 
 - [x] Commit: `chore: setup architecture skeleton, lint rules, and CI`
 
 ## Phase 1 — Design System & Navigation Shell
-- [ ] Create Light/Dark theme tokens (`#F8FAFC` / `#0F172A`, single Teal/Emerald accent, `tabularFigures`)
-- [ ] Build bottom navigation shell (`Home`, `Analytics`, `Settings`) with placeholder states
-- [ ] Verify clean spacing and contrast on physical Android phone
-- [ ] Commit: `feat(theme): add design tokens and navigation shell`
+- [x] Create Light/Dark theme tokens (`#F8FAFC` / `#0F172A`, single Teal/Emerald accent, `tabularFigures`)
+- [x] Build bottom navigation shell (`Home`, `Analytics`, `Settings`) with placeholder states
+- [x] Verify clean spacing and contrast on physical Android phone
+- [x] Commit: `feat(theme): add design tokens and navigation shell`
 
 ## Phase 2 — Domain Models + Fake Repo CRUD + Quick Add Parser (Vertical Slice #1)
 - [ ] Create `Expense`, `Budget`, enums (`freezed`) using `int amountMinor`
