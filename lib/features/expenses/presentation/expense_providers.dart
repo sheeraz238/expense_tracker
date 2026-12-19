@@ -5,6 +5,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/expense_dao.dart';
 import '../../currency/presentation/currency_providers.dart';
 import '../data/expense_repository_impl.dart';
+import '../data/receipt_storage_service.dart';
 import '../domain/budget.dart';
 import '../domain/expense.dart';
 import '../domain/expense_enums.dart';
@@ -30,6 +31,11 @@ final expenseDaoProvider = Provider<ExpenseDao>(
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
   (ref) => ExpenseRepositoryImpl(ref.watch(expenseDaoProvider)),
+);
+
+/// Receipt vault used by Quick Add to compress and store receipt photos.
+final receiptStorageProvider = Provider<ReceiptStorage>(
+  (ref) => ReceiptStorageService(),
 );
 
 final expensesStreamProvider = StreamProvider<List<Expense>>((ref) {
@@ -82,6 +88,8 @@ class ExpensesController extends Notifier<AsyncValue<void>> {
     required CurrencyCode currency,
     required ExpenseCategory category,
     required DateTime expenseDate,
+    required String? receiptLocalPath,
+    required DateTime? warrantyExpiresAt,
   }) async {
     state = const AsyncLoading();
     final repository = ref.read(expenseRepositoryProvider);
@@ -96,6 +104,8 @@ class ExpensesController extends Notifier<AsyncValue<void>> {
         currency: currency,
         category: category,
         expenseDate: expenseDate,
+        receiptLocalPath: receiptLocalPath,
+        warrantyExpiresAt: warrantyExpiresAt,
         updatedAt: nowUtc,
         syncStatus: SyncStatus.pending,
       );
@@ -113,17 +123,25 @@ class ExpensesController extends Notifier<AsyncValue<void>> {
     required CurrencyCode currency,
     required ExpenseCategory category,
     required DateTime expenseDate,
+    required String? receiptLocalPath,
+    required DateTime? warrantyExpiresAt,
   }) async {
     state = const AsyncLoading();
     final repository = ref.read(expenseRepositoryProvider);
 
     final result = await AsyncValue.guard(() async {
+      final receiptChanged = receiptLocalPath != existing.receiptLocalPath;
       final updated = existing.copyWith(
         title: title.trim(),
         amountMinor: amountMinor,
         currency: currency,
         category: category,
         expenseDate: expenseDate,
+        receiptLocalPath: receiptLocalPath,
+        // A changed or removed local receipt invalidates any previously
+        // uploaded remote image so Phase 6 sync uploads the new file.
+        receiptRemotePath: receiptChanged ? null : existing.receiptRemotePath,
+        warrantyExpiresAt: warrantyExpiresAt,
         updatedAt: DateTime.now().toUtc(),
         syncStatus: SyncStatus.pending,
       );

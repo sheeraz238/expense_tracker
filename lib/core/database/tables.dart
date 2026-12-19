@@ -63,6 +63,41 @@ class Expenses extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Local SQLite mirror of the `recurring_bills` table (Phase 5).
+@DataClassName('RecurringBillRow')
+class RecurringBills extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get title => text()();
+
+  /// Positive integer minor units (e.g., `$12.50 = 1250`).
+  IntColumn get amountMinor => integer()();
+
+  /// ISO 4217 code (`USD`, `EUR`, `GBP`, `PKR`).
+  TextColumn get currencyCode => text()();
+
+  /// Category key (`food`, `transport`, `bills`, `shopping`, `health`, `other`).
+  TextColumn get category => text()();
+
+  /// Preferred day of the month the bill is due (`1..31`).
+  IntColumn get dueDayOfMonth => integer()();
+
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  /// Soft-delete flag; rows are never hard-deleted prior to confirmed sync.
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  /// UTC timestamp used for Last-Write-Wins conflict resolution.
+  IntColumn get updatedAt =>
+      integer().map(const UtcDateTimeMillisConverter())();
+
+  /// Local sync state (`pending`, `synced`, `failed`).
+  TextColumn get syncStatus => text().withDefault(const Constant('pending'))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// Cached exchange-rate payloads for offline currency conversion (Phase 4).
 @DataClassName('ExchangeRateRow')
 class ExchangeRates extends Table {

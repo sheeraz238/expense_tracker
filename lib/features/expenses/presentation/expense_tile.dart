@@ -26,6 +26,7 @@ class ExpenseTile extends StatelessWidget {
   final ExchangeRatesSnapshot? exchangeRates;
 
   static final DateFormat _dateFormat = DateFormat('MMM d');
+  static final DateFormat _warrantyDateFormat = DateFormat('MMM d, yyyy');
 
   static IconData iconForCategory(ExpenseCategory category) =>
       switch (category) {
@@ -104,13 +105,42 @@ class ExpenseTile extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        '${expense.category.label} • ${_dateFormat.format(expense.expenseDate)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${expense.category.label} • ${_dateFormat.format(expense.expenseDate)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          if (expense.receiptLocalPath != null) ...[
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'Receipt attached',
+                              child: Icon(
+                                Icons.receipt_long_outlined,
+                                size: 14,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                          if (expense.warrantyExpiresAt != null) ...[
+                            const SizedBox(width: 4),
+                            Tooltip(
+                              message:
+                                  'Warranty until ${_warrantyDateFormat.format(expense.warrantyExpiresAt!.toLocal())}',
+                              child: Icon(
+                                Icons.shield_outlined,
+                                size: 14,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),

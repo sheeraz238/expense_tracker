@@ -37,9 +37,9 @@ Rule: Complete ONE phase at a time. Run `flutter analyze`, `flutter test`, test 
 - [x] Commit: `feat(currency): add Dio rate caching and safe-to-spend engine`
 
 ## Phase 5 — Receipt Vault & Recurring Bills
-- [ ] Add compressed receipt capture (`image_picker`) saved to local app directory + warranty date
-- [ ] Add recurring bills table/UI strip for upcoming due dates
-- [ ] Commit: `feat(receipts): add receipt vault with warranty tags and recurring bills`
+- [x] Add compressed receipt capture (`image_picker`) saved to local app directory + warranty date
+- [x] Add recurring bills table/UI strip for upcoming due dates
+- [x] Commit: `feat(receipts): add receipt vault with warranty tags and recurring bills`
 
 ## Phase 6 — Supabase Auth, Private Storage & Sync Queue
 - [ ] Create Supabase project, run SQL migrations + RLS policies + private `receipts` bucket

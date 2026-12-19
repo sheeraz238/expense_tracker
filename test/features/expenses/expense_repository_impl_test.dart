@@ -30,6 +30,7 @@ void main() {
     DateTime? expenseDate,
     DateTime? warrantyExpiresAt,
     String? receiptLocalPath,
+    String? receiptRemotePath,
   }) {
     final timestamp = DateTime.utc(2026, 12, 18, 10, 30, 45, 123);
     return Expense(
@@ -42,6 +43,7 @@ void main() {
       updatedAt: timestamp,
       warrantyExpiresAt: warrantyExpiresAt,
       receiptLocalPath: receiptLocalPath,
+      receiptRemotePath: receiptRemotePath,
     );
   }
 
@@ -143,6 +145,36 @@ void main() {
       expect(rawRow!.isDeleted, isTrue);
       expect(rawRow.syncStatus, 'pending');
       expect(await db.expenseDao.watchPendingSyncCount().first, 1);
+    },
+  );
+
+  test(
+    'updateExpense persists explicit SQL NULL for removed receipt paths',
+    () async {
+      final original = buildExpense(
+        id: 'exp-receipt',
+        title: 'Headphones',
+        receiptLocalPath: '/receipts/old.jpg',
+        receiptRemotePath: 'user-1/exp-receipt.jpg',
+      );
+      await repository.addExpense(original);
+
+      final before = await db.expenseDao.getById('exp-receipt');
+      expect(before!.receiptLocalPath, '/receipts/old.jpg');
+      expect(before.receiptRemotePath, 'user-1/exp-receipt.jpg');
+
+      await repository.updateExpense(
+        original.copyWith(receiptLocalPath: null, receiptRemotePath: null),
+      );
+
+      final rawRow = await db.expenseDao.getById('exp-receipt');
+      expect(rawRow, isNotNull);
+      expect(rawRow!.receiptLocalPath, isNull);
+      expect(rawRow.receiptRemotePath, isNull);
+
+      final streamed = (await repository.watchExpenses().first).single;
+      expect(streamed.receiptLocalPath, isNull);
+      expect(streamed.receiptRemotePath, isNull);
     },
   );
 

@@ -1,5 +1,7 @@
 import 'package:expense_tracker/core/theme/app_text_styles.dart';
 import 'package:expense_tracker/core/theme/app_theme.dart';
+import 'package:expense_tracker/features/bills/data/in_memory_bill_repository.dart';
+import 'package:expense_tracker/features/bills/presentation/bill_providers.dart';
 import 'package:expense_tracker/features/currency/domain/exchange_rates_snapshot.dart';
 import 'package:expense_tracker/features/currency/presentation/currency_providers.dart';
 import 'package:expense_tracker/features/expenses/data/in_memory_expense_repository.dart';
@@ -14,6 +16,8 @@ void main() {
   Widget buildTestApp() {
     final fakeRepo = InMemoryExpenseRepository();
     addTearDown(fakeRepo.dispose);
+    final fakeBillRepo = InMemoryBillRepository();
+    addTearDown(fakeBillRepo.dispose);
 
     final cachedRates = ExchangeRatesSnapshot(
       baseCurrency: CurrencyCode.USD,
@@ -30,6 +34,7 @@ void main() {
     return ProviderScope(
       overrides: [
         expenseRepositoryProvider.overrideWithValue(fakeRepo),
+        billRepositoryProvider.overrideWithValue(fakeBillRepo),
         pendingSyncCountProvider.overrideWith(
           (ref) => fakeRepo.watchExpenses().map(
             (_) => fakeRepo.allRecords
@@ -87,7 +92,10 @@ void main() {
     expect(find.text('Quick Add'), findsOneWidget);
 
     // Saving empty form displays validation error.
-    await tester.tap(find.text('Save Expense'));
+    final saveButton = find.text('Save Expense');
+    await tester.ensureVisible(saveButton);
+    await tester.pumpAndSettle();
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
     expect(find.text('Enter an amount.'), findsOneWidget);
 
@@ -100,7 +108,9 @@ void main() {
     expect(find.text(r'$12.50'), findsOneWidget);
 
     // Save expense and verify it appears on HomeScreen with pending badge.
-    await tester.tap(find.text('Save Expense'));
+    await tester.ensureVisible(saveButton);
+    await tester.pumpAndSettle();
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
     expect(find.text('Uber'), findsOneWidget);
     expect(find.text(r'$12.50'), findsOneWidget);
@@ -113,7 +123,13 @@ void main() {
     expect(find.text('Edit Expense'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextField, 'Uber'), 'Uber Ride');
-    await tester.tap(find.text('Save Changes'));
+    final saveChangesButton = find.text('Save Changes');
+    await tester.drag(
+      find.byType(SingleChildScrollView).last,
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(saveChangesButton);
     await tester.pumpAndSettle();
     expect(find.text('Uber Ride'), findsOneWidget);
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/sync_badge.dart';
+import '../../bills/presentation/upcoming_bills_strip.dart';
 import '../../currency/domain/exchange_rates_snapshot.dart';
 import '../../currency/presentation/currency_providers.dart';
 import '../domain/expense.dart';
@@ -50,63 +51,91 @@ class HomeScreen extends ConsumerWidget {
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 8),
-              _SafeToSpendCard(
-                summary: safeToSpend,
-                ratesAsync: ratesAsync,
-                isExpensesLoading: expensesAsync.isLoading,
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SafeToSpendCard(
+                      summary: safeToSpend,
+                      ratesAsync: ratesAsync,
+                      isExpensesLoading: expensesAsync.isLoading,
+                    ),
+                    const SizedBox(height: 12),
+                    const UpcomingBillsStrip(),
+                    const SizedBox(height: 12),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: expensesAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => EmptyStateView(
+            ),
+            ...expensesAsync.when<List<Widget>>(
+              loading: () => const <Widget>[
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ],
+              error: (error, _) => <Widget>[
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyStateView(
                     icon: Icons.error_outline,
                     title: 'Could not load expenses',
                     message: error.toString(),
                     actionLabel: 'Retry',
                     onAction: () => ref.invalidate(expensesStreamProvider),
                   ),
-                  data: (expenses) {
-                    if (expenses.isEmpty) {
-                      return EmptyStateView(
+                ),
+              ],
+              data: (expenses) {
+                if (expenses.isEmpty) {
+                  return <Widget>[
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: EmptyStateView(
                         icon: Icons.receipt_long_outlined,
                         title: 'No expenses yet',
                         message: 'Tap + to quick-add your first expense in seconds, even offline.',
                         actionLabel: 'Add expense',
                         onAction: () => QuickAddSheet.show(context),
-                      );
-                    }
+                      ),
+                    ),
+                  ];
+                }
 
-                    return ListView.separated(
-                      padding: const EdgeInsets.only(bottom: 88),
+                return <Widget>[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+                    sliver: SliverList.builder(
                       itemCount: expenses.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final expense = expenses[index];
-                        return ExpenseTile(
-                          expense: expense,
-                          baseCurrency: baseCurrency,
-                          exchangeRates: ratesAsync.value,
-                          onTap: () => QuickAddSheet.show(
-                            context,
-                            existingExpense: expense,
+                        return Padding(
+                          padding: EdgeInsets.only(
+                            bottom: index == expenses.length - 1 ? 0 : 10,
                           ),
-                          onDelete: () => _deleteExpense(context, ref, expense),
+                          child: ExpenseTile(
+                            expense: expense,
+                            baseCurrency: baseCurrency,
+                            exchangeRates: ratesAsync.value,
+                            onTap: () => QuickAddSheet.show(
+                              context,
+                              existingExpense: expense,
+                            ),
+                            onDelete: () =>
+                                _deleteExpense(context, ref, expense),
+                          ),
                         );
                       },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+                    ),
+                  ),
+                ];
+              },
+            ),
+          ],
         ),
       ),
     );

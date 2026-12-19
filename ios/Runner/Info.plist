@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>PocketLedger uses the camera to capture receipt photos for your expenses.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>PocketLedger lets you attach receipt photos from your library to expenses.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
