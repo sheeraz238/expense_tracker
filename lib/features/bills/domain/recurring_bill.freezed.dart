@@ -20,7 +20,7 @@ mixin _$RecurringBill {
 ///
 /// Months with fewer days safely clamp to their last day via
 /// `BillScheduleHelper`.
- int get dueDayOfMonth; bool get isActive; bool get isDeleted; DateTime get updatedAt; SyncStatus get syncStatus;
+ int get dueDayOfMonth; bool get isActive; bool get isDeleted; DateTime get updatedAt; SyncStatus get syncStatus; int get retryCount;
 /// Create a copy of RecurringBill
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -34,20 +34,20 @@ $RecurringBillCopyWith<RecurringBill> get copyWith => _$RecurringBillCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as RecurringBill;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RecurringBill&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.amountMinor, _this.amountMinor) || other.amountMinor == _this.amountMinor)&&(identical(other.currency, _this.currency) || other.currency == _this.currency)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.dueDayOfMonth, _this.dueDayOfMonth) || other.dueDayOfMonth == _this.dueDayOfMonth)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.isDeleted, _this.isDeleted) || other.isDeleted == _this.isDeleted)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.syncStatus, _this.syncStatus) || other.syncStatus == _this.syncStatus));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RecurringBill&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.amountMinor, _this.amountMinor) || other.amountMinor == _this.amountMinor)&&(identical(other.currency, _this.currency) || other.currency == _this.currency)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.dueDayOfMonth, _this.dueDayOfMonth) || other.dueDayOfMonth == _this.dueDayOfMonth)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.isDeleted, _this.isDeleted) || other.isDeleted == _this.isDeleted)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.syncStatus, _this.syncStatus) || other.syncStatus == _this.syncStatus)&&(identical(other.retryCount, _this.retryCount) || other.retryCount == _this.retryCount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as RecurringBill;
-  return Object.hash(runtimeType,_this.id,_this.title,_this.amountMinor,_this.currency,_this.category,_this.dueDayOfMonth,_this.isActive,_this.isDeleted,_this.updatedAt,_this.syncStatus);
+  return Object.hash(runtimeType,_this.id,_this.title,_this.amountMinor,_this.currency,_this.category,_this.dueDayOfMonth,_this.isActive,_this.isDeleted,_this.updatedAt,_this.syncStatus,_this.retryCount);
 }
 
 @override
 String toString() {
   final _this = this as RecurringBill;
-  return 'RecurringBill(id: ${_this.id}, title: ${_this.title}, amountMinor: ${_this.amountMinor}, currency: ${_this.currency}, category: ${_this.category}, dueDayOfMonth: ${_this.dueDayOfMonth}, isActive: ${_this.isActive}, isDeleted: ${_this.isDeleted}, updatedAt: ${_this.updatedAt}, syncStatus: ${_this.syncStatus})';
+  return 'RecurringBill(id: ${_this.id}, title: ${_this.title}, amountMinor: ${_this.amountMinor}, currency: ${_this.currency}, category: ${_this.category}, dueDayOfMonth: ${_this.dueDayOfMonth}, isActive: ${_this.isActive}, isDeleted: ${_this.isDeleted}, updatedAt: ${_this.updatedAt}, syncStatus: ${_this.syncStatus}, retryCount: ${_this.retryCount})';
 }
 
 
@@ -58,7 +58,7 @@ abstract mixin class $RecurringBillCopyWith<$Res>  {
   factory $RecurringBillCopyWith(RecurringBill value, $Res Function(RecurringBill) _then) = _$RecurringBillCopyWithImpl;
 @useResult
 $Res call({
- String id, String title, int amountMinor, CurrencyCode currency, ExpenseCategory category, int dueDayOfMonth, bool isActive, bool isDeleted, DateTime updatedAt, SyncStatus syncStatus
+ String id, String title, int amountMinor, CurrencyCode currency, ExpenseCategory category, int dueDayOfMonth, bool isActive, bool isDeleted, DateTime updatedAt, SyncStatus syncStatus, int retryCount
 });
 
 
@@ -75,7 +75,7 @@ class _$RecurringBillCopyWithImpl<$Res>
 
 /// Create a copy of RecurringBill
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? amountMinor = null,Object? currency = null,Object? category = null,Object? dueDayOfMonth = null,Object? isActive = null,Object? isDeleted = null,Object? updatedAt = null,Object? syncStatus = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? amountMinor = null,Object? currency = null,Object? category = null,Object? dueDayOfMonth = null,Object? isActive = null,Object? isDeleted = null,Object? updatedAt = null,Object? syncStatus = null,Object? retryCount = null,}) {
   return _then(RecurringBill(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -87,7 +87,8 @@ as int,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nu
 as bool,isDeleted: null == isDeleted ? _self.isDeleted : isDeleted // ignore: cast_nullable_to_non_nullable
 as bool,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,syncStatus: null == syncStatus ? _self.syncStatus : syncStatus // ignore: cast_nullable_to_non_nullable
-as SyncStatus,
+as SyncStatus,retryCount: null == retryCount ? _self.retryCount : retryCount // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -172,10 +173,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  int amountMinor,  CurrencyCode currency,  ExpenseCategory category,  int dueDayOfMonth,  bool isActive,  bool isDeleted,  DateTime updatedAt,  SyncStatus syncStatus)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  int amountMinor,  CurrencyCode currency,  ExpenseCategory category,  int dueDayOfMonth,  bool isActive,  bool isDeleted,  DateTime updatedAt,  SyncStatus syncStatus,  int retryCount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RecurringBill() when $default != null:
-return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.category,_that.dueDayOfMonth,_that.isActive,_that.isDeleted,_that.updatedAt,_that.syncStatus);case _:
+return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.category,_that.dueDayOfMonth,_that.isActive,_that.isDeleted,_that.updatedAt,_that.syncStatus,_that.retryCount);case _:
   return orElse();
 
 }
@@ -193,10 +194,10 @@ return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.cate
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  int amountMinor,  CurrencyCode currency,  ExpenseCategory category,  int dueDayOfMonth,  bool isActive,  bool isDeleted,  DateTime updatedAt,  SyncStatus syncStatus)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  int amountMinor,  CurrencyCode currency,  ExpenseCategory category,  int dueDayOfMonth,  bool isActive,  bool isDeleted,  DateTime updatedAt,  SyncStatus syncStatus,  int retryCount)  $default,) {final _that = this;
 switch (_that) {
 case _RecurringBill():
-return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.category,_that.dueDayOfMonth,_that.isActive,_that.isDeleted,_that.updatedAt,_that.syncStatus);case _:
+return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.category,_that.dueDayOfMonth,_that.isActive,_that.isDeleted,_that.updatedAt,_that.syncStatus,_that.retryCount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -213,10 +214,10 @@ return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.cate
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  int amountMinor,  CurrencyCode currency,  ExpenseCategory category,  int dueDayOfMonth,  bool isActive,  bool isDeleted,  DateTime updatedAt,  SyncStatus syncStatus)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  int amountMinor,  CurrencyCode currency,  ExpenseCategory category,  int dueDayOfMonth,  bool isActive,  bool isDeleted,  DateTime updatedAt,  SyncStatus syncStatus,  int retryCount)?  $default,) {final _that = this;
 switch (_that) {
 case _RecurringBill() when $default != null:
-return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.category,_that.dueDayOfMonth,_that.isActive,_that.isDeleted,_that.updatedAt,_that.syncStatus);case _:
+return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.category,_that.dueDayOfMonth,_that.isActive,_that.isDeleted,_that.updatedAt,_that.syncStatus,_that.retryCount);case _:
   return null;
 
 }
@@ -228,7 +229,7 @@ return $default(_that.id,_that.title,_that.amountMinor,_that.currency,_that.cate
 @JsonSerializable()
 
 class _RecurringBill implements RecurringBill {
-  const _RecurringBill({required this.id, required this.title, required this.amountMinor, required this.currency, required this.category, required this.dueDayOfMonth, this.isActive = true, this.isDeleted = false, required this.updatedAt, this.syncStatus = SyncStatus.pending});
+  const _RecurringBill({required this.id, required this.title, required this.amountMinor, required this.currency, required this.category, required this.dueDayOfMonth, this.isActive = true, this.isDeleted = false, required this.updatedAt, this.syncStatus = SyncStatus.pending, this.retryCount = 0});
   factory _RecurringBill.fromJson(Map<String, dynamic> json) => _$RecurringBillFromJson(json);
 
 @override final  String id;
@@ -245,6 +246,7 @@ class _RecurringBill implements RecurringBill {
 @override@JsonKey() final  bool isDeleted;
 @override final  DateTime updatedAt;
 @override@JsonKey() final  SyncStatus syncStatus;
+@override@JsonKey() final  int retryCount;
 
 /// Create a copy of RecurringBill
 /// with the given fields replaced by the non-null parameter values.
@@ -259,18 +261,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RecurringBill&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.amountMinor, amountMinor) || other.amountMinor == amountMinor)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.category, category) || other.category == category)&&(identical(other.dueDayOfMonth, dueDayOfMonth) || other.dueDayOfMonth == dueDayOfMonth)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.isDeleted, isDeleted) || other.isDeleted == isDeleted)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.syncStatus, syncStatus) || other.syncStatus == syncStatus));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RecurringBill&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.amountMinor, amountMinor) || other.amountMinor == amountMinor)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.category, category) || other.category == category)&&(identical(other.dueDayOfMonth, dueDayOfMonth) || other.dueDayOfMonth == dueDayOfMonth)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.isDeleted, isDeleted) || other.isDeleted == isDeleted)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.syncStatus, syncStatus) || other.syncStatus == syncStatus)&&(identical(other.retryCount, retryCount) || other.retryCount == retryCount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,title,amountMinor,currency,category,dueDayOfMonth,isActive,isDeleted,updatedAt,syncStatus);
+    return Object.hash(runtimeType,id,title,amountMinor,currency,category,dueDayOfMonth,isActive,isDeleted,updatedAt,syncStatus,retryCount);
 }
 
 @override
 String toString() {
-    return 'RecurringBill(id: $id, title: $title, amountMinor: $amountMinor, currency: $currency, category: $category, dueDayOfMonth: $dueDayOfMonth, isActive: $isActive, isDeleted: $isDeleted, updatedAt: $updatedAt, syncStatus: $syncStatus)';
+    return 'RecurringBill(id: $id, title: $title, amountMinor: $amountMinor, currency: $currency, category: $category, dueDayOfMonth: $dueDayOfMonth, isActive: $isActive, isDeleted: $isDeleted, updatedAt: $updatedAt, syncStatus: $syncStatus, retryCount: $retryCount)';
 }
 
 
@@ -281,7 +283,7 @@ abstract mixin class _$RecurringBillCopyWith<$Res> implements $RecurringBillCopy
   factory _$RecurringBillCopyWith(_RecurringBill value, $Res Function(_RecurringBill) _then) = __$RecurringBillCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title, int amountMinor, CurrencyCode currency, ExpenseCategory category, int dueDayOfMonth, bool isActive, bool isDeleted, DateTime updatedAt, SyncStatus syncStatus
+ String id, String title, int amountMinor, CurrencyCode currency, ExpenseCategory category, int dueDayOfMonth, bool isActive, bool isDeleted, DateTime updatedAt, SyncStatus syncStatus, int retryCount
 });
 
 
@@ -298,7 +300,7 @@ class __$RecurringBillCopyWithImpl<$Res>
 
 /// Create a copy of RecurringBill
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? amountMinor = null,Object? currency = null,Object? category = null,Object? dueDayOfMonth = null,Object? isActive = null,Object? isDeleted = null,Object? updatedAt = null,Object? syncStatus = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? amountMinor = null,Object? currency = null,Object? category = null,Object? dueDayOfMonth = null,Object? isActive = null,Object? isDeleted = null,Object? updatedAt = null,Object? syncStatus = null,Object? retryCount = null,}) {
   return _then(_RecurringBill(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -310,7 +312,8 @@ as int,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nu
 as bool,isDeleted: null == isDeleted ? _self.isDeleted : isDeleted // ignore: cast_nullable_to_non_nullable
 as bool,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,syncStatus: null == syncStatus ? _self.syncStatus : syncStatus // ignore: cast_nullable_to_non_nullable
-as SyncStatus,
+as SyncStatus,retryCount: null == retryCount ? _self.retryCount : retryCount // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

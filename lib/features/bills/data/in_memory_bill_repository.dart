@@ -64,6 +64,7 @@ class InMemoryBillRepository implements BillRepository {
     _items[bill.id] = bill.copyWith(
       updatedAt: DateTime.now().toUtc(),
       syncStatus: SyncStatus.pending,
+      retryCount: 0,
     );
     _emit();
   }
@@ -78,6 +79,7 @@ class InMemoryBillRepository implements BillRepository {
       isDeleted: true,
       updatedAt: DateTime.now().toUtc(),
       syncStatus: SyncStatus.pending,
+      retryCount: 0,
     );
     _emit();
   }

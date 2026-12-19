@@ -1,7 +1,11 @@
 import 'dart:io';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/database/daos/bill_dao.dart';
 import '../../../core/database/daos/expense_dao.dart';
+import '../../bills/data/bill_mapper.dart';
+import '../../bills/data/bill_remote_data_source.dart';
+import '../../bills/domain/recurring_bill.dart';
 import '../domain/expense.dart';
 import '../domain/expense_enums.dart';
 import 'expense_mapper.dart';
@@ -20,6 +24,10 @@ class SyncResult {
     this.pulledCount = 0,
     this.failedCount = 0,
     this.lastPulledAtUtc,
+    this.billsPushedCount = 0,
+    this.billsPulledCount = 0,
+    this.billsFailedCount = 0,
+    this.lastBillsPulledAtUtc,
     this.errorMessage,
   });
 
@@ -30,6 +38,10 @@ class SyncResult {
       pulledCount = 0,
       failedCount = 0,
       lastPulledAtUtc = null,
+      billsPushedCount = 0,
+      billsPulledCount = 0,
+      billsFailedCount = 0,
+      lastBillsPulledAtUtc = null,
       errorMessage = null;
 
   final bool didRun;
@@ -38,22 +50,35 @@ class SyncResult {
   final int pulledCount;
   final int failedCount;
 
-  /// Cursor after the pull. Unchanged when no remote rows were returned.
+  /// Expenses cursor after the pull. Unchanged when no remote rows returned.
   final DateTime? lastPulledAtUtc;
 
+  final int billsPushedCount;
+  final int billsPulledCount;
+  final int billsFailedCount;
+
+  /// Bills cursor after the pull. Unchanged when no remote rows returned.
+  final DateTime? lastBillsPulledAtUtc;
+
+  /// Combined domain error messages from expenses and bills, if any.
   final String? errorMessage;
 
-  bool get hasIssue => didRun && (failedCount > 0 || errorMessage != null);
+  bool get hasIssue =>
+      didRun &&
+      (failedCount > 0 || billsFailedCount > 0 || errorMessage != null);
 }
 
-/// Bidirectional sync engine for expenses and private receipt uploads.
+/// Bidirectional sync engine for expenses, receipts, and recurring bills.
 ///
-/// Push pass runs first, then a Last-Write-Wins delta pull. All dependencies are
-/// injectable for deterministic unit tests.
+/// Push pass runs first, then a Last-Write-Wins delta pull. Expenses and bills
+/// are isolated so a failure in one domain does not block the other. All
+/// dependencies are injectable for deterministic unit tests.
 class SyncEngine {
   SyncEngine({
     required this.expenseDao,
     required this.remoteDataSource,
+    required this.billDao,
+    required this.billRemoteDataSource,
     required this.cursorStore,
     required this.isConfigured,
     required this.currentUserId,
@@ -67,6 +92,8 @@ class SyncEngine {
 
   final ExpenseDao expenseDao;
   final ExpenseRemoteDataSource remoteDataSource;
+  final BillDao billDao;
+  final BillRemoteDataSource billRemoteDataSource;
   final SyncCursorStore cursorStore;
   final bool Function() isConfigured;
   final String? Function() currentUserId;
@@ -77,7 +104,8 @@ class SyncEngine {
 
   static bool _defaultReceiptFileExists(String path) => File(path).existsSync();
 
-  /// Runs a sync. Overlapping calls share the in-flight run.
+  /// Runs a sync covering both expenses and bills. Overlapping calls share the
+  /// one in-flight run.
   ///
   /// Set [manual] to true to retry failed rows beyond the automatic retry cap.
   Future<SyncResult> sync({bool manual = false}) {
@@ -116,9 +144,11 @@ class SyncEngine {
       return const SyncResult.skipped(SyncSkipReason.offline);
     }
 
-    DateTime? cursor;
+    // Resolve the shared user association once per run; a user mismatch clears
+    // both cursors so both domains perform a full pull.
+    SyncCursors cursors;
     try {
-      cursor = await cursorStore.prepareForUser(userId);
+      cursors = await cursorStore.prepareForUser(userId);
     } catch (error) {
       return SyncResult(
         didRun: true,
@@ -126,10 +156,61 @@ class SyncEngine {
       );
     }
 
+    _SyncSectionResult expensesResult;
+    try {
+      expensesResult = await _syncExpenses(
+        userId: userId,
+        manual: manual,
+        cursor: cursors.lastExpensesPulledAtUtc,
+      );
+    } catch (error) {
+      expensesResult = _SyncSectionResult(
+        cursor: cursors.lastExpensesPulledAtUtc,
+        errorMessage: error.toString(),
+      );
+    }
+
+    _SyncSectionResult billsResult;
+    try {
+      billsResult = await _syncBills(
+        userId: userId,
+        manual: manual,
+        cursor: cursors.lastBillsPulledAtUtc,
+      );
+    } catch (error) {
+      billsResult = _SyncSectionResult(
+        cursor: cursors.lastBillsPulledAtUtc,
+        errorMessage: error.toString(),
+      );
+    }
+
+    return SyncResult(
+      didRun: true,
+      pushedCount: expensesResult.pushedCount,
+      pulledCount: expensesResult.pulledCount,
+      failedCount: expensesResult.failedCount,
+      lastPulledAtUtc: expensesResult.cursor,
+      billsPushedCount: billsResult.pushedCount,
+      billsPulledCount: billsResult.pulledCount,
+      billsFailedCount: billsResult.failedCount,
+      lastBillsPulledAtUtc: billsResult.cursor,
+      errorMessage: _combineMessages(
+        expensesResult.errorMessage,
+        billsResult.errorMessage,
+      ),
+    );
+  }
+
+  Future<_SyncSectionResult> _syncExpenses({
+    required String userId,
+    required bool manual,
+    required DateTime? cursor,
+  }) async {
     var pushedCount = 0;
     var pulledCount = 0;
     var failedCount = 0;
-    String? firstError;
+    String? errorMessage;
+    DateTime? newCursor = cursor;
 
     // ---------------------------------------------------------------------
     // Push pass: pending queue first.
@@ -138,8 +219,8 @@ class SyncEngine {
     try {
       pendingRows = await expenseDao.getPendingExpenses();
     } catch (error) {
-      return SyncResult(
-        didRun: true,
+      return _SyncSectionResult(
+        cursor: cursor,
         errorMessage: 'Could not load pending expenses: $error',
       );
     }
@@ -167,7 +248,7 @@ class SyncEngine {
               expectedUpdatedAt: expectedUpdatedAt,
             );
             failedCount++;
-            firstError ??= 'Receipt file is missing for expense ${row.id}.';
+            errorMessage ??= 'Receipt file is missing for expense ${row.id}.';
             continue;
           }
 
@@ -201,7 +282,7 @@ class SyncEngine {
               current != null &&
               current.updatedAt.toUtc().isAfter(remote.updatedAt.toUtc());
           if (!localIsNewer) {
-            await _applyRemote(remote);
+            await _applyRemoteExpense(remote);
           }
           continue;
         }
@@ -217,18 +298,21 @@ class SyncEngine {
         }
       } catch (error) {
         failedCount++;
-        firstError ??= error.toString();
-        await expenseDao.markSyncFailed(
-          id: row.id,
-          expectedUpdatedAt: expectedUpdatedAt,
-        );
+        errorMessage ??= error.toString();
+        try {
+          await expenseDao.markSyncFailed(
+            id: row.id,
+            expectedUpdatedAt: expectedUpdatedAt,
+          );
+        } catch (_) {
+          // Preserve the original push failure.
+        }
       }
     }
 
     // ---------------------------------------------------------------------
     // Pull pass: Last-Write-Wins delta merge.
     // ---------------------------------------------------------------------
-    DateTime? newCursor = cursor;
     try {
       final since = cursor?.subtract(pullOverlapWindow);
       final remoteRows = await remoteDataSource.fetchUpdatedSince(since);
@@ -242,7 +326,7 @@ class SyncEngine {
 
         final local = await expenseDao.getById(remote.id);
         if (local == null || remoteUpdatedAt.isAfter(local.updatedAt.toUtc())) {
-          await _applyRemote(remote);
+          await _applyRemoteExpense(remote);
           pulledCount++;
         }
       }
@@ -257,20 +341,131 @@ class SyncEngine {
         newCursor = maxReturnedUpdatedAt;
       }
     } catch (error) {
-      firstError ??= error.toString();
+      errorMessage ??= error.toString();
     }
 
-    return SyncResult(
-      didRun: true,
+    return _SyncSectionResult(
       pushedCount: pushedCount,
       pulledCount: pulledCount,
       failedCount: failedCount,
-      lastPulledAtUtc: newCursor,
-      errorMessage: firstError,
+      cursor: newCursor,
+      errorMessage: errorMessage,
     );
   }
 
-  Future<void> _applyRemote(Expense remote) {
+  Future<_SyncSectionResult> _syncBills({
+    required String userId,
+    required bool manual,
+    required DateTime? cursor,
+  }) async {
+    var pushedCount = 0;
+    var pulledCount = 0;
+    var failedCount = 0;
+    String? errorMessage;
+    DateTime? newCursor = cursor;
+
+    // ---------------------------------------------------------------------
+    // Push pass: pending bills queue first.
+    // ---------------------------------------------------------------------
+    List<RecurringBillRow> pendingRows;
+    try {
+      pendingRows = await billDao.getPendingBills();
+    } catch (error) {
+      return _SyncSectionResult(
+        cursor: cursor,
+        errorMessage: 'Could not load pending bills: $error',
+      );
+    }
+
+    for (final row in pendingRows) {
+      if (!manual && row.retryCount >= maxAutoRetryCount) {
+        continue;
+      }
+
+      final expectedUpdatedAt = row.updatedAt.toUtc();
+      final bill = BillMapper.toDomain(row);
+
+      try {
+        // Conflict check against the remote row before overwriting it.
+        final remote = await billRemoteDataSource.fetchRemoteBill(bill.id);
+        if (remote != null &&
+            remote.updatedAt.toUtc().isAfter(expectedUpdatedAt)) {
+          final current = await billDao.getById(bill.id);
+          final localIsNewer =
+              current != null &&
+              current.updatedAt.toUtc().isAfter(remote.updatedAt.toUtc());
+          if (!localIsNewer) {
+            await _applyRemoteBill(remote);
+          }
+          continue;
+        }
+
+        await billRemoteDataSource.upsertBill(bill, userId);
+        final markedSynced = await billDao.markSyncedIfUnchanged(
+          id: row.id,
+          expectedUpdatedAt: expectedUpdatedAt,
+        );
+        if (markedSynced) {
+          pushedCount++;
+        }
+      } catch (error) {
+        failedCount++;
+        errorMessage ??= error.toString();
+        try {
+          await billDao.markSyncFailed(
+            id: row.id,
+            expectedUpdatedAt: expectedUpdatedAt,
+          );
+        } catch (_) {
+          // Preserve the original push failure.
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // Pull pass: Last-Write-Wins delta merge.
+    // ---------------------------------------------------------------------
+    try {
+      final since = cursor?.subtract(pullOverlapWindow);
+      final remoteRows = await billRemoteDataSource.fetchUpdatedSince(since);
+      DateTime? maxReturnedUpdatedAt;
+      for (final remote in remoteRows) {
+        final remoteUpdatedAt = remote.updatedAt.toUtc();
+        if (maxReturnedUpdatedAt == null ||
+            remoteUpdatedAt.isAfter(maxReturnedUpdatedAt)) {
+          maxReturnedUpdatedAt = remoteUpdatedAt;
+        }
+
+        final local = await billDao.getById(remote.id);
+        if (local == null || remoteUpdatedAt.isAfter(local.updatedAt.toUtc())) {
+          await _applyRemoteBill(remote);
+          pulledCount++;
+        }
+      }
+
+      // Advance only to the max remote updated_at actually returned. With no
+      // rows, keep the existing cursor unchanged.
+      if (remoteRows.isNotEmpty && maxReturnedUpdatedAt != null) {
+        await cursorStore.saveBillsCursor(
+          userId: userId,
+          lastBillsPulledAtUtc: maxReturnedUpdatedAt,
+        );
+        newCursor = maxReturnedUpdatedAt;
+      }
+    } catch (error) {
+      errorMessage ??= error.toString();
+    }
+
+    return _SyncSectionResult(
+      pushedCount: pushedCount,
+      pulledCount: pulledCount,
+      failedCount: failedCount,
+      cursor: newCursor,
+      errorMessage: errorMessage,
+    );
+  }
+
+  Future<void> _applyRemoteExpense(Expense remote) {
     return expenseDao.applyRemoteExpense(
       ExpenseMapper.toCompanion(
         remote,
@@ -279,4 +474,40 @@ class SyncEngine {
       ),
     );
   }
+
+  Future<void> _applyRemoteBill(RecurringBill remote) {
+    return billDao.applyRemoteBill(
+      BillMapper.toCompanion(
+        remote,
+        updatedAtUtc: remote.updatedAt.toUtc(),
+        syncStatus: SyncStatus.synced,
+      ),
+    );
+  }
+
+  static String? _combineMessages(String? expensesError, String? billsError) {
+    if (expensesError == null) {
+      return billsError;
+    }
+    if (billsError == null) {
+      return expensesError;
+    }
+    return '$expensesError | $billsError';
+  }
+}
+
+class _SyncSectionResult {
+  const _SyncSectionResult({
+    this.pushedCount = 0,
+    this.pulledCount = 0,
+    this.failedCount = 0,
+    this.cursor,
+    this.errorMessage,
+  });
+
+  final int pushedCount;
+  final int pulledCount;
+  final int failedCount;
+  final DateTime? cursor;
+  final String? errorMessage;
 }

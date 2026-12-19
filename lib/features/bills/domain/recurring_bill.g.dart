@@ -20,6 +20,7 @@ _RecurringBill _$RecurringBillFromJson(Map<String, dynamic> json) =>
       syncStatus:
           $enumDecodeNullable(_$SyncStatusEnumMap, json['syncStatus']) ??
           SyncStatus.pending,
+      retryCount: (json['retryCount'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$RecurringBillToJson(_RecurringBill instance) =>
@@ -34,6 +35,7 @@ Map<String, dynamic> _$RecurringBillToJson(_RecurringBill instance) =>
       'isDeleted': instance.isDeleted,
       'updatedAt': instance.updatedAt.toIso8601String(),
       'syncStatus': _$SyncStatusEnumMap[instance.syncStatus]!,
+      'retryCount': instance.retryCount,
     };
 
 const _$CurrencyCodeEnumMap = {

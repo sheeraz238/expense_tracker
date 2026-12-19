@@ -1,17 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/database/daos/bill_dao.dart';
+import '../../../core/database/database_providers.dart'
+    show billDaoProvider, uuidProvider;
 import '../../expenses/domain/expense_enums.dart';
-import '../../expenses/presentation/expense_providers.dart'
-    show appDatabaseProvider, uuidProvider;
+import '../../expenses/presentation/sync_providers.dart';
+import '../../settings/presentation/auth_providers.dart';
 import '../data/bill_repository_impl.dart';
 import '../domain/bill_repository.dart';
 import '../domain/bill_schedule_helper.dart';
 import '../domain/recurring_bill.dart';
-
-final billDaoProvider = Provider<BillDao>(
-  (ref) => ref.watch(appDatabaseProvider).billDao,
-);
 
 final billRepositoryProvider = Provider<BillRepository>(
   (ref) => BillRepositoryImpl(ref.watch(billDaoProvider)),
@@ -113,6 +110,9 @@ class BillsController extends Notifier<AsyncValue<void>> {
     });
 
     state = result;
+    if (!result.hasError) {
+      _triggerOpportunisticSync();
+    }
     return !result.hasError;
   }
 
@@ -143,6 +143,9 @@ class BillsController extends Notifier<AsyncValue<void>> {
     });
 
     state = result;
+    if (!result.hasError) {
+      _triggerOpportunisticSync();
+    }
     return !result.hasError;
   }
 
@@ -163,6 +166,9 @@ class BillsController extends Notifier<AsyncValue<void>> {
     });
 
     state = result;
+    if (!result.hasError) {
+      _triggerOpportunisticSync();
+    }
     return !result.hasError;
   }
 
@@ -173,6 +179,19 @@ class BillsController extends Notifier<AsyncValue<void>> {
     final result = await AsyncValue.guard(() => repository.softDeleteBill(id));
 
     state = result;
+    if (!result.hasError) {
+      _triggerOpportunisticSync();
+    }
     return !result.hasError;
+  }
+
+  void _triggerOpportunisticSync() {
+    if (!ref.read(isSupabaseConfiguredProvider)) {
+      return;
+    }
+    if (ref.read(authRepositoryProvider).currentUser == null) {
+      return;
+    }
+    ref.read(syncControllerProvider.notifier).triggerOpportunisticSync();
   }
 }

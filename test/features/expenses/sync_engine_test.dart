@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:expense_tracker/core/database/app_database.dart';
+import 'package:expense_tracker/features/bills/data/bill_remote_data_source.dart';
+import 'package:expense_tracker/features/bills/domain/recurring_bill.dart';
 import 'package:expense_tracker/features/expenses/data/expense_mapper.dart';
 import 'package:expense_tracker/features/expenses/data/expense_remote_data_source.dart';
 import 'package:expense_tracker/features/expenses/data/sync_cursor_store.dart';
@@ -13,6 +15,8 @@ import 'package:mocktail/mocktail.dart';
 
 class MockExpenseRemoteDataSource extends Mock
     implements ExpenseRemoteDataSource {}
+
+class MockBillRemoteDataSource extends Mock implements BillRemoteDataSource {}
 
 Expense _buildExpense({
   String id = 'exp-1',
@@ -53,6 +57,7 @@ void main() {
 
   late AppDatabase db;
   late MockExpenseRemoteDataSource remote;
+  late MockBillRemoteDataSource billRemote;
   late InMemorySyncCursorStore cursorStore;
   late bool configured;
   late String? userId;
@@ -61,6 +66,7 @@ void main() {
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     remote = MockExpenseRemoteDataSource();
+    billRemote = MockBillRemoteDataSource();
     cursorStore = InMemorySyncCursorStore();
     configured = true;
     userId = 'user-1';
@@ -68,6 +74,8 @@ void main() {
 
     when(() => remote.fetchUpdatedSince(any()))
         .thenAnswer((_) async => const <Expense>[]);
+    when(() => billRemote.fetchUpdatedSince(any()))
+        .thenAnswer((_) async => const <RecurringBill>[]);
   });
 
   tearDown(() async {
@@ -78,6 +86,8 @@ void main() {
     return SyncEngine(
       expenseDao: db.expenseDao,
       remoteDataSource: remote,
+      billDao: db.billDao,
+      billRemoteDataSource: billRemote,
       cursorStore: cursorStore,
       isConfigured: () => configured,
       currentUserId: () => userId,

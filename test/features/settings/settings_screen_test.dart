@@ -5,6 +5,8 @@ import 'package:expense_tracker/core/database/app_database.dart';
 import 'package:expense_tracker/core/database/database_providers.dart';
 import 'package:expense_tracker/core/network/connectivity_providers.dart';
 import 'package:expense_tracker/core/theme/app_theme.dart';
+import 'package:expense_tracker/features/bills/data/bill_remote_data_source.dart';
+import 'package:expense_tracker/features/bills/domain/recurring_bill.dart';
 import 'package:expense_tracker/features/expenses/data/expense_mapper.dart';
 import 'package:expense_tracker/features/expenses/data/expense_remote_data_source.dart';
 import 'package:expense_tracker/features/expenses/data/sync_cursor_store.dart';
@@ -111,15 +113,33 @@ class _FakeRemoteDataSource implements ExpenseRemoteDataSource {
   }
 }
 
+class _FakeBillRemoteDataSource implements BillRemoteDataSource {
+  int fetchUpdatedSinceCalls = 0;
+
+  @override
+  Future<RecurringBill?> fetchRemoteBill(String id) async => null;
+
+  @override
+  Future<void> upsertBill(RecurringBill bill, String userId) async {}
+
+  @override
+  Future<List<RecurringBill>> fetchUpdatedSince(DateTime? sinceUtc) async {
+    fetchUpdatedSinceCalls++;
+    return const <RecurringBill>[];
+  }
+}
+
 void main() {
   late AppDatabase db;
   late InMemorySyncCursorStore cursorStore;
   late _FakeRemoteDataSource remote;
+  late _FakeBillRemoteDataSource billRemote;
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     cursorStore = InMemorySyncCursorStore();
     remote = _FakeRemoteDataSource();
+    billRemote = _FakeBillRemoteDataSource();
   });
 
   tearDown(() async {
@@ -151,6 +171,8 @@ void main() {
           SyncEngine(
             expenseDao: db.expenseDao,
             remoteDataSource: remote,
+            billDao: db.billDao,
+            billRemoteDataSource: billRemote,
             cursorStore: cursorStore,
             isConfigured: () => configured,
             currentUserId: () => auth.currentUser?.id,
@@ -255,6 +277,10 @@ void main() {
         userId: 'user-1',
         lastPulledAtUtc: timestamp,
       );
+      await cursorStore.saveBillsCursor(
+        userId: 'user-1',
+        lastBillsPulledAtUtc: timestamp,
+      );
 
       final auth = _FakeAuthRepository(
         initialUser: const AuthUser(id: 'user-1', email: 'alice@example.com'),
@@ -294,6 +320,7 @@ void main() {
       expect(auth.currentUser, isNull);
       expect(cursorStore.userId, isNull);
       expect(cursorStore.lastPulledAtUtc, isNull);
+      expect(cursorStore.lastBillsPulledAtUtc, isNull);
 
       final preserved = await db.expenseDao.getById('exp-pending');
       expect(preserved, isNotNull);

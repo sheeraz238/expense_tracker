@@ -89,9 +89,11 @@ void main() {
         RecurringBillsCompanion(
           syncStatus: const Value('synced'),
           updatedAt: Value(syncedTime),
+          retryCount: const Value(3),
         ),
       );
       expect((await db.billDao.getById('bill-2'))!.syncStatus, 'synced');
+      expect((await db.billDao.getById('bill-2'))!.retryCount, 3);
 
       await repository.upsertBill(
         original.copyWith(
@@ -115,6 +117,7 @@ void main() {
       expect(updated.isActive, isFalse);
       expect(updated.syncStatus, SyncStatus.pending);
       expect(updated.updatedAt.isAfter(syncedTime), isTrue);
+      expect((await db.billDao.getById('bill-2'))!.retryCount, 0);
     },
   );
 
@@ -123,8 +126,14 @@ void main() {
     () async {
       await repository.upsertBill(buildBill(id: 'bill-3', title: 'Netflix'));
 
-      await (db.update(db.recurringBills)..where((t) => t.id.equals('bill-3')))
-          .write(const RecurringBillsCompanion(syncStatus: Value('synced')));
+      await (db.update(
+        db.recurringBills,
+      )..where((t) => t.id.equals('bill-3'))).write(
+        const RecurringBillsCompanion(
+          syncStatus: Value('failed'),
+          retryCount: Value(2),
+        ),
+      );
 
       await repository.softDeleteBill('bill-3');
 
@@ -134,6 +143,7 @@ void main() {
       expect(rawRow, isNotNull);
       expect(rawRow!.isDeleted, isTrue);
       expect(rawRow.syncStatus, 'pending');
+      expect(rawRow.retryCount, 0);
       expect(rawRow.updatedAt.isUtc, isTrue);
     },
   );

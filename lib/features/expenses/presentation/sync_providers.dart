@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
 import '../../../core/database/database_providers.dart';
 import '../../../core/network/connectivity_providers.dart';
+import '../../bills/data/bill_remote_data_source.dart';
 import '../../settings/domain/auth_repository.dart';
 import '../../settings/presentation/auth_providers.dart';
 import '../data/expense_remote_data_source.dart';
@@ -30,6 +31,13 @@ final expenseRemoteDataSourceProvider = Provider<ExpenseRemoteDataSource>((
   return SupabaseExpenseRemoteDataSource(Supabase.instance.client);
 });
 
+final billRemoteDataSourceProvider = Provider<BillRemoteDataSource>((ref) {
+  if (!ref.watch(isSupabaseConfiguredProvider)) {
+    return const UnconfiguredBillRemoteDataSource();
+  }
+  return SupabaseBillRemoteDataSource(Supabase.instance.client);
+});
+
 final syncCursorStoreProvider = Provider<SyncCursorStore>(
   (ref) => SharedPreferencesSyncCursorStore(),
 );
@@ -37,12 +45,16 @@ final syncCursorStoreProvider = Provider<SyncCursorStore>(
 final syncEngineProvider = Provider<SyncEngine>((ref) {
   final expenseDao = ref.watch(expenseDaoProvider);
   final remoteDataSource = ref.watch(expenseRemoteDataSourceProvider);
+  final billDao = ref.watch(billDaoProvider);
+  final billRemoteDataSource = ref.watch(billRemoteDataSourceProvider);
   final cursorStore = ref.watch(syncCursorStoreProvider);
   final connectivity = ref.watch(connectivityServiceProvider);
 
   return SyncEngine(
     expenseDao: expenseDao,
     remoteDataSource: remoteDataSource,
+    billDao: billDao,
+    billRemoteDataSource: billRemoteDataSource,
     cursorStore: cursorStore,
     isConfigured: () => ref.read(isSupabaseConfiguredProvider),
     currentUserId: () => ref.read(authRepositoryProvider).currentUser?.id,
@@ -105,12 +117,13 @@ class SyncController extends Notifier<SyncRunState> {
       return;
     }
     try {
-      final cursor = await ref
+      final cursors = await ref
           .read(syncCursorStoreProvider)
           .prepareForUser(user.id);
       state = SyncRunState(
         isSyncing: state.isSyncing,
-        lastSyncedAtUtc: cursor,
+        lastSyncedAtUtc:
+            cursors.lastExpensesPulledAtUtc ?? cursors.lastBillsPulledAtUtc,
         errorMessage: state.errorMessage,
       );
     } catch (_) {

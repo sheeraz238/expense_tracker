@@ -94,6 +94,9 @@ class RecurringBills extends Table {
   /// Local sync state (`pending`, `synced`, `failed`).
   TextColumn get syncStatus => text().withDefault(const Constant('pending'))();
 
+  /// Retry backoff tracking counter (Drift only).
+  IntColumn get retryCount => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

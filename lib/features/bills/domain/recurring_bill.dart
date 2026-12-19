@@ -27,6 +27,7 @@ abstract class RecurringBill with _$RecurringBill {
     @Default(false) bool isDeleted,
     required DateTime updatedAt,
     @Default(SyncStatus.pending) SyncStatus syncStatus,
+    @Default(0) int retryCount,
   }) = _RecurringBill;
 
   factory RecurringBill.fromJson(Map<String, dynamic> json) =>

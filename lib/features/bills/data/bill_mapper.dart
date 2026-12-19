@@ -18,6 +18,7 @@ abstract final class BillMapper {
       isDeleted: row.isDeleted,
       updatedAt: row.updatedAt.toUtc(),
       syncStatus: _parseSyncStatus(row.syncStatus),
+      retryCount: row.retryCount,
     );
   }
 
@@ -45,6 +46,7 @@ abstract final class BillMapper {
       isDeleted: Value(bill.isDeleted),
       updatedAt: updatedAtUtc.toUtc(),
       syncStatus: Value(syncStatus.name),
+      retryCount: Value(bill.retryCount),
     );
   }
 

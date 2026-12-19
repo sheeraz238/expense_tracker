@@ -1226,6 +1226,18 @@ class $RecurringBillsTable extends RecurringBills
     requiredDuringInsert: false,
     defaultValue: const Constant('pending'),
   );
+  static const VerificationMeta _retryCountMeta = const VerificationMeta(
+    'retryCount',
+  );
+  @override
+  late final GeneratedColumn<int> retryCount = GeneratedColumn<int>(
+    'retry_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1238,6 +1250,7 @@ class $RecurringBillsTable extends RecurringBills
     isDeleted,
     updatedAt,
     syncStatus,
+    retryCount,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1323,6 +1336,12 @@ class $RecurringBillsTable extends RecurringBills
         syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
       );
     }
+    if (data.containsKey('retry_count')) {
+      context.handle(
+        _retryCountMeta,
+        retryCount.isAcceptableOrUnknown(data['retry_count']!, _retryCountMeta),
+      );
+    }
     return context;
   }
 
@@ -1374,6 +1393,10 @@ class $RecurringBillsTable extends RecurringBills
         DriftSqlType.string,
         data['${effectivePrefix}sync_status'],
       )!,
+      retryCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}retry_count'],
+      )!,
     );
   }
 
@@ -1412,6 +1435,9 @@ class RecurringBillRow extends DataClass
 
   /// Local sync state (`pending`, `synced`, `failed`).
   final String syncStatus;
+
+  /// Retry backoff tracking counter (Drift only).
+  final int retryCount;
   const RecurringBillRow({
     required this.id,
     required this.title,
@@ -1423,6 +1449,7 @@ class RecurringBillRow extends DataClass
     required this.isDeleted,
     required this.updatedAt,
     required this.syncStatus,
+    required this.retryCount,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1441,6 +1468,7 @@ class RecurringBillRow extends DataClass
       );
     }
     map['sync_status'] = Variable<String>(syncStatus);
+    map['retry_count'] = Variable<int>(retryCount);
     return map;
   }
 
@@ -1456,6 +1484,7 @@ class RecurringBillRow extends DataClass
       isDeleted: Value(isDeleted),
       updatedAt: Value(updatedAt),
       syncStatus: Value(syncStatus),
+      retryCount: Value(retryCount),
     );
   }
 
@@ -1475,6 +1504,7 @@ class RecurringBillRow extends DataClass
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      retryCount: serializer.fromJson<int>(json['retryCount']),
     );
   }
   @override
@@ -1491,6 +1521,7 @@ class RecurringBillRow extends DataClass
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'syncStatus': serializer.toJson<String>(syncStatus),
+      'retryCount': serializer.toJson<int>(retryCount),
     };
   }
 
@@ -1505,6 +1536,7 @@ class RecurringBillRow extends DataClass
     bool? isDeleted,
     DateTime? updatedAt,
     String? syncStatus,
+    int? retryCount,
   }) => RecurringBillRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -1516,6 +1548,7 @@ class RecurringBillRow extends DataClass
     isDeleted: isDeleted ?? this.isDeleted,
     updatedAt: updatedAt ?? this.updatedAt,
     syncStatus: syncStatus ?? this.syncStatus,
+    retryCount: retryCount ?? this.retryCount,
   );
   RecurringBillRow copyWithCompanion(RecurringBillsCompanion data) {
     return RecurringBillRow(
@@ -1537,6 +1570,9 @@ class RecurringBillRow extends DataClass
       syncStatus: data.syncStatus.present
           ? data.syncStatus.value
           : this.syncStatus,
+      retryCount: data.retryCount.present
+          ? data.retryCount.value
+          : this.retryCount,
     );
   }
 
@@ -1552,7 +1588,8 @@ class RecurringBillRow extends DataClass
           ..write('isActive: $isActive, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('syncStatus: $syncStatus')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('retryCount: $retryCount')
           ..write(')'))
         .toString();
   }
@@ -1569,6 +1606,7 @@ class RecurringBillRow extends DataClass
     isDeleted,
     updatedAt,
     syncStatus,
+    retryCount,
   );
   @override
   bool operator ==(Object other) =>
@@ -1583,7 +1621,8 @@ class RecurringBillRow extends DataClass
           other.isActive == this.isActive &&
           other.isDeleted == this.isDeleted &&
           other.updatedAt == this.updatedAt &&
-          other.syncStatus == this.syncStatus);
+          other.syncStatus == this.syncStatus &&
+          other.retryCount == this.retryCount);
 }
 
 class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
@@ -1597,6 +1636,7 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
   final Value<bool> isDeleted;
   final Value<DateTime> updatedAt;
   final Value<String> syncStatus;
+  final Value<int> retryCount;
   final Value<int> rowid;
   const RecurringBillsCompanion({
     this.id = const Value.absent(),
@@ -1609,6 +1649,7 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
     this.isDeleted = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.syncStatus = const Value.absent(),
+    this.retryCount = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecurringBillsCompanion.insert({
@@ -1622,6 +1663,7 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
     this.isDeleted = const Value.absent(),
     required DateTime updatedAt,
     this.syncStatus = const Value.absent(),
+    this.retryCount = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -1641,6 +1683,7 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
     Expression<bool>? isDeleted,
     Expression<int>? updatedAt,
     Expression<String>? syncStatus,
+    Expression<int>? retryCount,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1654,6 +1697,7 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (syncStatus != null) 'sync_status': syncStatus,
+      if (retryCount != null) 'retry_count': retryCount,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1669,6 +1713,7 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
     Value<bool>? isDeleted,
     Value<DateTime>? updatedAt,
     Value<String>? syncStatus,
+    Value<int>? retryCount,
     Value<int>? rowid,
   }) {
     return RecurringBillsCompanion(
@@ -1682,6 +1727,7 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
       isDeleted: isDeleted ?? this.isDeleted,
       updatedAt: updatedAt ?? this.updatedAt,
       syncStatus: syncStatus ?? this.syncStatus,
+      retryCount: retryCount ?? this.retryCount,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1721,6 +1767,9 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
     if (syncStatus.present) {
       map['sync_status'] = Variable<String>(syncStatus.value);
     }
+    if (retryCount.present) {
+      map['retry_count'] = Variable<int>(retryCount.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1740,6 +1789,7 @@ class RecurringBillsCompanion extends UpdateCompanion<RecurringBillRow> {
           ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('syncStatus: $syncStatus, ')
+          ..write('retryCount: $retryCount, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2334,6 +2384,7 @@ typedef $$RecurringBillsTableCreateCompanionBuilder =
       Value<bool> isDeleted,
       required DateTime updatedAt,
       Value<String> syncStatus,
+      Value<int> retryCount,
       Value<int> rowid,
     });
 typedef $$RecurringBillsTableUpdateCompanionBuilder =
@@ -2348,6 +2399,7 @@ typedef $$RecurringBillsTableUpdateCompanionBuilder =
       Value<bool> isDeleted,
       Value<DateTime> updatedAt,
       Value<String> syncStatus,
+      Value<int> retryCount,
       Value<int> rowid,
     });
 
@@ -2410,6 +2462,11 @@ class $$RecurringBillsTableFilterComposer
     column: $table.syncStatus,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$RecurringBillsTableOrderingComposer
@@ -2470,6 +2527,11 @@ class $$RecurringBillsTableOrderingComposer
     column: $table.syncStatus,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RecurringBillsTableAnnotationComposer
@@ -2516,6 +2578,11 @@ class $$RecurringBillsTableAnnotationComposer
 
   GeneratedColumn<String> get syncStatus => $composableBuilder(
     column: $table.syncStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
     builder: (column) => column,
   );
 }
@@ -2567,6 +2634,7 @@ class $$RecurringBillsTableTableManager
                 Value<bool> isDeleted = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<String> syncStatus = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecurringBillsCompanion(
                 id: id,
@@ -2579,6 +2647,7 @@ class $$RecurringBillsTableTableManager
                 isDeleted: isDeleted,
                 updatedAt: updatedAt,
                 syncStatus: syncStatus,
+                retryCount: retryCount,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2593,6 +2662,7 @@ class $$RecurringBillsTableTableManager
                 Value<bool> isDeleted = const Value.absent(),
                 required DateTime updatedAt,
                 Value<String> syncStatus = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecurringBillsCompanion.insert(
                 id: id,
@@ -2605,6 +2675,7 @@ class $$RecurringBillsTableTableManager
                 isDeleted: isDeleted,
                 updatedAt: updatedAt,
                 syncStatus: syncStatus,
+                retryCount: retryCount,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

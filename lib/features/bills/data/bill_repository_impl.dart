@@ -24,7 +24,7 @@ class BillRepositoryImpl implements BillRepository {
   Future<void> upsertBill(RecurringBill bill) async {
     await _billDao.upsertBill(
       BillMapper.toCompanion(
-        bill,
+        bill.copyWith(syncStatus: SyncStatus.pending, retryCount: 0),
         updatedAtUtc: DateTime.now().toUtc(),
         syncStatus: SyncStatus.pending,
       ),

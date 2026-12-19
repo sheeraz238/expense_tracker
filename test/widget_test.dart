@@ -1,6 +1,7 @@
 import 'package:expense_tracker/core/network/connectivity_providers.dart';
 import 'package:expense_tracker/core/theme/app_text_styles.dart';
 import 'package:expense_tracker/core/theme/app_theme.dart';
+import 'package:expense_tracker/features/bills/data/bill_remote_data_source.dart';
 import 'package:expense_tracker/features/bills/data/in_memory_bill_repository.dart';
 import 'package:expense_tracker/features/bills/presentation/bill_providers.dart';
 import 'package:expense_tracker/features/currency/domain/exchange_rates_snapshot.dart';
@@ -8,6 +9,7 @@ import 'package:expense_tracker/features/currency/presentation/currency_provider
 import 'package:expense_tracker/features/expenses/data/in_memory_expense_repository.dart';
 import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
 import 'package:expense_tracker/features/expenses/presentation/expense_providers.dart';
+import 'package:expense_tracker/features/expenses/presentation/sync_providers.dart';
 import 'package:expense_tracker/features/settings/domain/auth_repository.dart';
 import 'package:expense_tracker/features/settings/presentation/auth_providers.dart';
 import 'package:expense_tracker/main.dart';
@@ -51,6 +53,10 @@ void main() {
                 .where((item) => item.syncStatus != SyncStatus.synced)
                 .length,
           ),
+        ),
+        failedSyncCountProvider.overrideWith((ref) => Stream<int>.value(0)),
+        billRemoteDataSourceProvider.overrideWithValue(
+          const UnconfiguredBillRemoteDataSource(),
         ),
         exchangeRatesProvider.overrideWith((ref) async => cachedRates),
       ],
