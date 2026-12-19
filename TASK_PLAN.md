@@ -42,12 +42,12 @@ Rule: Complete ONE phase at a time. Run `flutter analyze`, `flutter test`, test 
 - [x] Commit: `feat(receipts): add receipt vault with warranty tags and recurring bills`
 
 ## Phase 6 — Supabase Auth, Private Storage & Sync Queue
-- [ ] Create Supabase project, run SQL migrations + RLS policies + private `receipts` bucket
-- [ ] Configure `.env.json` with `--dart-define-from-file=.env.json` (gitignored)
-- [ ] Implement `ExpenseRemoteDataSource` + `SyncEngine` (upload receipt → upsert row → LWW pull)
-- [ ] Add manual "Sync Now" + connectivity listener + `SyncBadge` states + mocktail sync tests
-- [ ] Test offline edit → back online → confirm Supabase DB & Storage match latest version
-- [ ] Commit: `feat(sync): add Supabase auth, private receipt upload, and offline sync`
+- [x] Create Supabase project, run SQL migrations + RLS policies + private `receipts` bucket
+- [x] Configure `.env.json` with `--dart-define-from-file=.env.json` (gitignored)
+- [x] Implement `ExpenseRemoteDataSource` + `SyncEngine` (upload receipt → upsert row → LWW pull)
+- [x] Add manual "Sync Now" + connectivity listener + `SyncBadge` states + mocktail sync tests
+- [x] Test offline edit → back online → confirm Supabase DB & Storage match latest version
+- [x] Commit: `feat(sync): add Supabase auth, private receipt upload, and offline sync`
 
 ## Phase 7 — Analytics, Biometric Lock & Paywall Gate
 - [ ] Build `AnalyticsScreen` with `fl_chart` (monthly trend + category breakdown)

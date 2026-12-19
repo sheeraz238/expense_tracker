@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:expense_tracker/core/network/connectivity_providers.dart';
 import 'package:expense_tracker/core/theme/app_theme.dart';
 import 'package:expense_tracker/features/bills/data/in_memory_bill_repository.dart';
 import 'package:expense_tracker/features/bills/presentation/bill_providers.dart';
@@ -12,6 +13,8 @@ import 'package:expense_tracker/features/expenses/domain/expense.dart';
 import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
 import 'package:expense_tracker/features/expenses/presentation/expense_providers.dart';
 import 'package:expense_tracker/features/expenses/presentation/home_screen.dart';
+import 'package:expense_tracker/features/settings/domain/auth_repository.dart';
+import 'package:expense_tracker/features/settings/presentation/auth_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,10 +87,17 @@ void main() {
         expenseRepositoryProvider.overrideWithValue(expenseRepo),
         billRepositoryProvider.overrideWithValue(billRepo),
         receiptStorageProvider.overrideWithValue(receiptStorage),
-        pendingSyncCountProvider.overrideWith(
+        isSupabaseConfiguredProvider.overrideWithValue(false),
+        authRepositoryProvider.overrideWithValue(
+          const UnconfiguredAuthRepository(),
+        ),
+        connectivityOnlineProvider.overrideWith(
+          (ref) => Stream<bool>.value(true),
+        ),
+        unsyncedSyncCountProvider.overrideWith(
           (ref) => expenseRepo.watchExpenses().map(
             (_) => expenseRepo.allRecords
-                .where((item) => item.syncStatus == SyncStatus.pending)
+                .where((item) => item.syncStatus != SyncStatus.synced)
                 .length,
           ),
         ),

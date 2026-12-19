@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/daos/exchange_rate_dao.dart';
-import '../../../core/network/connectivity_service.dart';
 import '../../../core/network/dio_client.dart';
 import '../../expenses/domain/expense_enums.dart';
 import '../../expenses/presentation/expense_providers.dart';
@@ -16,10 +15,6 @@ final dioProvider = Provider<Dio>((ref) {
   ref.onDispose(dio.close);
   return dio;
 });
-
-final connectivityServiceProvider = Provider<ConnectivityService>(
-  (ref) => ConnectivityService(),
-);
 
 final exchangeRateDaoProvider = Provider<ExchangeRateDao>(
   (ref) => ref.watch(appDatabaseProvider).exchangeRateDao,

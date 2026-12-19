@@ -10,6 +10,18 @@ abstract final class AppConfig {
     'CURRENCY_API_KEY',
   );
 
+  /// Supabase project URL supplied via `--dart-define-from-file=.env.json`.
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+
+  /// Supabase public anon key (never a secret or `service_role` key).
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+  );
+
+  /// Whether both Supabase compile-time values are available.
+  static bool get isSupabaseConfigured =>
+      supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+
   static bool get hasCurrencyApiBaseUrl => currencyApiBaseUrl.trim().isNotEmpty;
 
   static bool get hasCurrencyApiKey => currencyApiKey.trim().isNotEmpty;

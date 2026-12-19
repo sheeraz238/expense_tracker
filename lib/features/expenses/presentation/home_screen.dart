@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +15,7 @@ import 'expense_providers.dart';
 import 'expense_tile.dart';
 import 'money_formatter.dart';
 import 'quick_add_sheet.dart';
+import 'sync_providers.dart';
 
 /// Home screen displaying Safe-to-Spend summary, sync badge, and expenses CRUD.
 class HomeScreen extends ConsumerWidget {
@@ -21,10 +24,12 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final expensesAsync = ref.watch(expensesStreamProvider);
-    final pendingSyncCount = ref.watch(pendingSyncCountProvider).value ?? 0;
+    final syncState = ref.watch(syncStateProvider);
+    final unsyncedCount = ref.watch(unsyncedSyncCountProvider).value ?? 0;
     final ratesAsync = ref.watch(exchangeRatesProvider);
     final baseCurrency = ref.watch(baseCurrencyProvider);
     final safeToSpend = ref.watch(safeToSpendProvider);
+    final (syncLabel, syncIcon) = _syncBadgeVisual(syncState, unsyncedCount);
 
     return Scaffold(
       appBar: AppBar(
@@ -34,12 +39,12 @@ class HomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(right: 16),
             child: Center(
               child: SyncBadge(
-                label: pendingSyncCount > 0
-                    ? '$pendingSyncCount pending'
-                    : 'Saved offline',
-                icon: pendingSyncCount > 0
-                    ? Icons.cloud_queue_outlined
-                    : Icons.cloud_off_outlined,
+                label: syncLabel,
+                icon: syncIcon,
+                isBusy: syncState == SyncState.syncing,
+                onTap: () => unawaited(
+                  ref.read(syncControllerProvider.notifier).syncNow(),
+                ),
               ),
             ),
           ),
@@ -139,6 +144,20 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  static (String, IconData) _syncBadgeVisual(SyncState state, int count) {
+    return switch (state) {
+      SyncState.localOnly => ('Local only', Icons.cloud_off_outlined),
+      SyncState.idleSynced => ('Synced', Icons.cloud_done_outlined),
+      SyncState.pending => ('$count Pending', Icons.cloud_queue_outlined),
+      SyncState.syncing => ('Syncing...', Icons.sync),
+      SyncState.offlinePending => (
+        count > 0 ? 'Offline • $count Pending' : 'Offline',
+        Icons.cloud_off_outlined,
+      ),
+      SyncState.issue => ('Sync Issue', Icons.sync_problem_outlined),
+    };
   }
 
   Future<void> _deleteExpense(

@@ -1,3 +1,4 @@
+import 'package:expense_tracker/core/network/connectivity_providers.dart';
 import 'package:expense_tracker/core/theme/app_text_styles.dart';
 import 'package:expense_tracker/core/theme/app_theme.dart';
 import 'package:expense_tracker/features/bills/data/in_memory_bill_repository.dart';
@@ -7,6 +8,8 @@ import 'package:expense_tracker/features/currency/presentation/currency_provider
 import 'package:expense_tracker/features/expenses/data/in_memory_expense_repository.dart';
 import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
 import 'package:expense_tracker/features/expenses/presentation/expense_providers.dart';
+import 'package:expense_tracker/features/settings/domain/auth_repository.dart';
+import 'package:expense_tracker/features/settings/presentation/auth_providers.dart';
 import 'package:expense_tracker/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,10 +38,17 @@ void main() {
       overrides: [
         expenseRepositoryProvider.overrideWithValue(fakeRepo),
         billRepositoryProvider.overrideWithValue(fakeBillRepo),
-        pendingSyncCountProvider.overrideWith(
+        isSupabaseConfiguredProvider.overrideWithValue(false),
+        authRepositoryProvider.overrideWithValue(
+          const UnconfiguredAuthRepository(),
+        ),
+        connectivityOnlineProvider.overrideWith(
+          (ref) => Stream<bool>.value(true),
+        ),
+        unsyncedSyncCountProvider.overrideWith(
           (ref) => fakeRepo.watchExpenses().map(
             (_) => fakeRepo.allRecords
-                .where((item) => item.syncStatus == SyncStatus.pending)
+                .where((item) => item.syncStatus != SyncStatus.synced)
                 .length,
           ),
         ),
@@ -59,8 +69,8 @@ void main() {
     expect(find.text('Analytics'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
 
-    // Default tab is Home with offline persistence badge and empty state.
-    expect(find.text('Saved offline'), findsOneWidget);
+    // Default tab is Home with local-only sync badge and empty state.
+    expect(find.text('Local only'), findsOneWidget);
     expect(find.text('Safe to spend today'), findsOneWidget);
     expect(find.text('No expenses yet'), findsOneWidget);
 
@@ -72,7 +82,8 @@ void main() {
     // Switch to Settings tab.
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Preferences coming soon'), findsOneWidget);
+    expect(find.text('Account & Cloud Sync'), findsOneWidget);
+    expect(find.text('Cloud sync is not configured'), findsOneWidget);
 
     // Switch back to Home tab.
     await tester.tap(find.text('Home'));
@@ -114,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Uber'), findsOneWidget);
     expect(find.text(r'$12.50'), findsOneWidget);
-    expect(find.text('1 pending'), findsOneWidget);
+    expect(find.text('Local only'), findsOneWidget);
     expect(find.text('No expenses yet'), findsNothing);
 
     // Tap expense to edit its title.
@@ -137,7 +148,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete expense'));
     await tester.pumpAndSettle();
     expect(find.text('No expenses yet'), findsOneWidget);
-    expect(find.text('1 pending'), findsOneWidget);
+    expect(find.text('Local only'), findsOneWidget);
   });
 
   test('Themes use expected calm neutral base surfaces', () {

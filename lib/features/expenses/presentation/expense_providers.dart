@@ -1,9 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../../core/database/app_database.dart';
-import '../../../core/database/daos/expense_dao.dart';
+import '../../../core/database/database_providers.dart';
 import '../../currency/presentation/currency_providers.dart';
+import '../../settings/presentation/auth_providers.dart';
 import '../data/expense_repository_impl.dart';
 import '../data/receipt_storage_service.dart';
 import '../domain/budget.dart';
@@ -12,21 +11,19 @@ import '../domain/expense_enums.dart';
 import '../domain/expense_repository.dart';
 import '../domain/quick_add_parser.dart';
 import '../domain/safe_to_spend_calculator.dart';
+import 'sync_providers.dart';
 
-final uuidProvider = Provider<Uuid>((ref) => const Uuid());
+export '../../../core/database/database_providers.dart'
+    show
+        appDatabaseProvider,
+        expenseDaoProvider,
+        failedSyncCountProvider,
+        pendingSyncCountProvider,
+        unsyncedSyncCountProvider,
+        uuidProvider;
 
 final quickAddParserProvider = Provider<QuickAddParser>(
   (ref) => const QuickAddParser(),
-);
-
-final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase();
-  ref.onDispose(db.close);
-  return db;
-});
-
-final expenseDaoProvider = Provider<ExpenseDao>(
-  (ref) => ref.watch(appDatabaseProvider).expenseDao,
 );
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
@@ -41,10 +38,6 @@ final receiptStorageProvider = Provider<ReceiptStorage>(
 final expensesStreamProvider = StreamProvider<List<Expense>>((ref) {
   final repository = ref.watch(expenseRepositoryProvider);
   return repository.watchExpenses();
-});
-
-final pendingSyncCountProvider = StreamProvider<int>((ref) {
-  return ref.watch(expenseDaoProvider).watchPendingSyncCount();
 });
 
 /// Mock monthly budget driven by [baseCurrencyProvider] until Settings editor.
@@ -113,6 +106,9 @@ class ExpensesController extends Notifier<AsyncValue<void>> {
     });
 
     state = result;
+    if (!result.hasError) {
+      _triggerOpportunisticSync();
+    }
     return !result.hasError;
   }
 
@@ -149,6 +145,9 @@ class ExpensesController extends Notifier<AsyncValue<void>> {
     });
 
     state = result;
+    if (!result.hasError) {
+      _triggerOpportunisticSync();
+    }
     return !result.hasError;
   }
 
@@ -161,6 +160,19 @@ class ExpensesController extends Notifier<AsyncValue<void>> {
     );
 
     state = result;
+    if (!result.hasError) {
+      _triggerOpportunisticSync();
+    }
     return !result.hasError;
+  }
+
+  void _triggerOpportunisticSync() {
+    if (!ref.read(isSupabaseConfiguredProvider)) {
+      return;
+    }
+    if (ref.read(authRepositoryProvider).currentUser == null) {
+      return;
+    }
+    ref.read(syncControllerProvider.notifier).triggerOpportunisticSync();
   }
 }
