@@ -31,10 +31,10 @@ Rule: Complete ONE phase at a time. Run `flutter analyze`, `flutter test`, test 
 - [x] Commit: `feat(db): persist expenses offline with Drift`
 
 ## Phase 4 — Multi-Currency (`Dio` + Cache) & Safe-to-Spend Engine
-- [ ] Setup `Dio` client with timeout & retry interceptor + `AppConfig`
-- [ ] Fetch live rates (`USD`, `EUR`, `GBP`, `PKR`), cache in Drift, fall back offline
-- [ ] Implement `SafeToSpendCalculator` + edge-case unit tests (month end, rounding, zero budget)
-- [ ] Commit: `feat(currency): add Dio rate caching and safe-to-spend engine`
+- [x] Setup `Dio` client with timeout & retry interceptor + `AppConfig`
+- [x] Fetch live rates (`USD`, `EUR`, `GBP`, `PKR`), cache in Drift, fall back offline
+- [x] Implement `SafeToSpendCalculator` + edge-case unit tests (month end, rounding, zero budget)
+- [x] Commit: `feat(currency): add Dio rate caching and safe-to-spend engine`
 
 ## Phase 5 — Receipt Vault & Recurring Bills
 - [ ] Add compressed receipt capture (`image_picker`) saved to local app directory + warranty date

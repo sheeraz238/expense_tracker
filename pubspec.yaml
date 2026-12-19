@@ -44,6 +44,8 @@ dependencies:
   sqlite3_flutter_libs: ^0.6.0+eol
   path_provider: ^2.1.7
   path: ^1.9.1
+  dio: ^5.11.1
+  connectivity_plus: ^7.3.2
 
 dev_dependencies:
   flutter_test:
@@ -59,6 +61,7 @@ dev_dependencies:
   freezed: ^4.0.3
   json_serializable: ^6.15.2
   drift_dev: ^2.36.0
+  mocktail: ^1.0.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

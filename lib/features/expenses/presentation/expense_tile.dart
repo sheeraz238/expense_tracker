@@ -2,6 +2,8 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_text_styles.dart';
+import '../../currency/domain/currency_converter.dart';
+import '../../currency/domain/exchange_rates_snapshot.dart';
 import '../domain/expense.dart';
 import '../domain/expense_enums.dart';
 import 'money_formatter.dart';
@@ -13,11 +15,15 @@ class ExpenseTile extends StatelessWidget {
     required this.expense,
     required this.onTap,
     required this.onDelete,
+    this.baseCurrency,
+    this.exchangeRates,
   });
 
   final Expense expense;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final CurrencyCode? baseCurrency;
+  final ExchangeRatesSnapshot? exchangeRates;
 
   static final DateFormat _dateFormat = DateFormat('MMM d');
 
@@ -36,6 +42,18 @@ class ExpenseTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
+    final showConverted =
+        baseCurrency != null &&
+        expense.currency != baseCurrency &&
+        exchangeRates != null;
+    final convertedMinor = showConverted
+        ? CurrencyConverter.convertMinor(
+            amountMinor: expense.amountMinor,
+            from: expense.currency,
+            to: baseCurrency!,
+            rates: exchangeRates,
+          )
+        : null;
 
     return Dismissible(
       key: ValueKey('expense-${expense.id}'),
@@ -115,12 +133,23 @@ class ExpenseTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      expense.syncStatus.label,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                    if (convertedMinor != null)
+                      Text(
+                        '≈ ${MoneyFormatter.format(convertedMinor, baseCurrency!)}',
+                        style: AppTextStyles.tabular(
+                          textTheme.labelSmall?.copyWith(
+                                color: colorScheme.primary,
+                              ) ??
+                              const TextStyle(),
+                        ),
+                      )
+                    else
+                      Text(
+                        expense.syncStatus.label,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 IconButton(

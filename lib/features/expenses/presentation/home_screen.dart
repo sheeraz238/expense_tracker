@@ -4,26 +4,26 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/sync_badge.dart';
+import '../../currency/domain/exchange_rates_snapshot.dart';
+import '../../currency/presentation/currency_providers.dart';
 import '../domain/expense.dart';
+import '../domain/safe_to_spend_calculator.dart';
 import 'expense_providers.dart';
 import 'expense_tile.dart';
 import 'money_formatter.dart';
 import 'quick_add_sheet.dart';
 
-/// Home screen displaying Safe-to-Spend preview, sync badge, and expenses CRUD.
+/// Home screen displaying Safe-to-Spend summary, sync badge, and expenses CRUD.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
-
     final expensesAsync = ref.watch(expensesStreamProvider);
     final pendingSyncCount = ref.watch(pendingSyncCountProvider).value ?? 0;
-    final budget = ref.watch(monthlyBudgetProvider);
-    final safeToSpendMinor = ref.watch(safeToSpendPlaceholderMinorProvider);
+    final ratesAsync = ref.watch(exchangeRatesProvider);
+    final baseCurrency = ref.watch(baseCurrencyProvider);
+    final safeToSpend = ref.watch(safeToSpendProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -56,46 +56,10 @@ class HomeScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 8),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Safe to spend today',
-                        style: textTheme.labelLarge?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        MoneyFormatter.format(
-                          safeToSpendMinor,
-                          budget.currency,
-                        ),
-                        style: AppTextStyles.currencyAmount(
-                          textTheme,
-                          base: textTheme.displaySmall?.copyWith(
-                            color: safeToSpendMinor < 0
-                                ? colorScheme.error
-                                : colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Placeholder preview • ${MoneyFormatter.format(budget.limitMinor, budget.currency)} monthly budget',
-                        style: AppTextStyles.tabular(
-                          textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ) ??
-                              const TextStyle(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              _SafeToSpendCard(
+                summary: safeToSpend,
+                ratesAsync: ratesAsync,
+                isExpensesLoading: expensesAsync.isLoading,
               ),
               const SizedBox(height: 16),
               Expanded(
@@ -128,6 +92,8 @@ class HomeScreen extends ConsumerWidget {
                         final expense = expenses[index];
                         return ExpenseTile(
                           expense: expense,
+                          baseCurrency: baseCurrency,
+                          exchangeRates: ratesAsync.value,
                           onTap: () => QuickAddSheet.show(
                             context,
                             existingExpense: expense,
@@ -165,6 +131,104 @@ class HomeScreen extends ConsumerWidget {
           success
               ? 'Removed "${expense.title}"'
               : 'Could not delete "${expense.title}"',
+        ),
+      ),
+    );
+  }
+}
+
+class _SafeToSpendCard extends StatelessWidget {
+  const _SafeToSpendCard({
+    required this.summary,
+    required this.ratesAsync,
+    required this.isExpensesLoading,
+  });
+
+  final SafeToSpendSummary summary;
+  final AsyncValue<ExchangeRatesSnapshot> ratesAsync;
+  final bool isExpensesLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+
+    final rateStatusText = ratesAsync.when(
+      loading: () => 'Checking exchange rates...',
+      error: (_, _) => 'Rates offline • showing base currency only',
+      data: (snapshot) => snapshot.isFromCache ? 'Cached rates' : 'Live rates',
+    );
+
+    final dayLabel = summary.remainingDaysInclusive == 1 ? 'day' : 'days';
+    final statusLine = summary.isOverBudget
+        ? 'Over budget by ${MoneyFormatter.format(summary.remainingMinor.abs(), summary.currency)}'
+        : '${MoneyFormatter.format(summary.remainingMinor, summary.currency)} left • ${summary.remainingDaysInclusive} $dayLabel remaining';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Safe to spend today',
+                    style: textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Text(
+                  rateStatusText,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isExpensesLoading
+                  ? '--.--'
+                  : MoneyFormatter.format(
+                      summary.dailySafeMinor,
+                      summary.currency,
+                    ),
+              style: AppTextStyles.currencyAmount(
+                textTheme,
+                base: textTheme.displaySmall?.copyWith(
+                  color: summary.isOverBudget
+                      ? colorScheme.error
+                      : colorScheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              statusLine,
+              style: AppTextStyles.tabular(
+                textTheme.bodySmall?.copyWith(
+                      color: summary.isOverBudget
+                          ? colorScheme.error
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: summary.isOverBudget ? FontWeight.w600 : null,
+                    ) ??
+                    const TextStyle(),
+              ),
+            ),
+            if (summary.missingRateCount > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                '${summary.missingRateCount} expense(s) skipped (missing rate)',
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

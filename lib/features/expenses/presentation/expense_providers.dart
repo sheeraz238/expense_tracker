@@ -3,12 +3,14 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/expense_dao.dart';
+import '../../currency/presentation/currency_providers.dart';
 import '../data/expense_repository_impl.dart';
 import '../domain/budget.dart';
 import '../domain/expense.dart';
 import '../domain/expense_enums.dart';
 import '../domain/expense_repository.dart';
 import '../domain/quick_add_parser.dart';
+import '../domain/safe_to_spend_calculator.dart';
 
 final uuidProvider = Provider<Uuid>((ref) => const Uuid());
 
@@ -39,40 +41,30 @@ final pendingSyncCountProvider = StreamProvider<int>((ref) {
   return ref.watch(expenseDaoProvider).watchPendingSyncCount();
 });
 
-/// Mock monthly budget placeholder until Phase 4 currency conversion & settings.
+/// Mock monthly budget driven by [baseCurrencyProvider] until Settings editor.
 final monthlyBudgetProvider = Provider<Budget>((ref) {
+  final baseCurrency = ref.watch(baseCurrencyProvider);
   final now = DateTime.now();
   final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
   return Budget(
     id: 'mock-monthly-budget',
     monthKey: monthKey,
-    limitMinor: 150000, // $1,500.00 placeholder
-    currency: CurrencyCode.USD,
+    limitMinor: 150000, // 1,500.00 in base currency
+    currency: baseCurrency,
   );
 });
 
-/// Simple same-currency placeholder for Safe-to-Spend Today.
-///
-/// Full multi-currency conversion and edge-case engine arrive in Phase 4.
-final safeToSpendPlaceholderMinorProvider = Provider<int>((ref) {
+/// Real Safe-to-Spend Today summary computed with [SafeToSpendCalculator].
+final safeToSpendProvider = Provider<SafeToSpendSummary>((ref) {
   final budget = ref.watch(monthlyBudgetProvider);
   final expenses = ref.watch(expensesStreamProvider).value ?? const <Expense>[];
-  final now = DateTime.now();
-
-  final spentMinor = expenses
-      .where(
-        (expense) =>
-            !expense.isDeleted &&
-            expense.currency == budget.currency &&
-            expense.expenseDate.year == now.year &&
-            expense.expenseDate.month == now.month,
-      )
-      .fold<int>(0, (sum, expense) => sum + expense.amountMinor);
-
-  final remainingMinor = budget.limitMinor - spentMinor;
-  final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-  final remainingDays = (daysInMonth - now.day + 1).clamp(1, daysInMonth);
-  return remainingMinor ~/ remainingDays;
+  final rates = ref.watch(exchangeRatesProvider).value;
+  return SafeToSpendCalculator.calculate(
+    budget: budget,
+    expenses: expenses,
+    now: DateTime.now(),
+    rates: rates,
+  );
 });
 
 final expensesControllerProvider =

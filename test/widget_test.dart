@@ -1,5 +1,7 @@
 import 'package:expense_tracker/core/theme/app_text_styles.dart';
 import 'package:expense_tracker/core/theme/app_theme.dart';
+import 'package:expense_tracker/features/currency/domain/exchange_rates_snapshot.dart';
+import 'package:expense_tracker/features/currency/presentation/currency_providers.dart';
 import 'package:expense_tracker/features/expenses/data/in_memory_expense_repository.dart';
 import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
 import 'package:expense_tracker/features/expenses/presentation/expense_providers.dart';
@@ -13,6 +15,18 @@ void main() {
     final fakeRepo = InMemoryExpenseRepository();
     addTearDown(fakeRepo.dispose);
 
+    final cachedRates = ExchangeRatesSnapshot(
+      baseCurrency: CurrencyCode.USD,
+      rates: const {
+        CurrencyCode.USD: 1.0,
+        CurrencyCode.EUR: 0.92,
+        CurrencyCode.GBP: 0.79,
+        CurrencyCode.PKR: 278.5,
+      },
+      lastFetchedAt: DateTime.utc(2026, 12, 19),
+      isFromCache: true,
+    );
+
     return ProviderScope(
       overrides: [
         expenseRepositoryProvider.overrideWithValue(fakeRepo),
@@ -23,6 +37,7 @@ void main() {
                 .length,
           ),
         ),
+        exchangeRatesProvider.overrideWith((ref) async => cachedRates),
       ],
       child: const PocketLedgerApp(),
     );
