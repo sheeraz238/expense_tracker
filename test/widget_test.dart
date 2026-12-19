@@ -1,15 +1,37 @@
 import 'package:expense_tracker/core/theme/app_text_styles.dart';
 import 'package:expense_tracker/core/theme/app_theme.dart';
+import 'package:expense_tracker/features/expenses/data/in_memory_expense_repository.dart';
+import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
+import 'package:expense_tracker/features/expenses/presentation/expense_providers.dart';
 import 'package:expense_tracker/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  Widget buildTestApp() {
+    final fakeRepo = InMemoryExpenseRepository();
+    addTearDown(fakeRepo.dispose);
+
+    return ProviderScope(
+      overrides: [
+        expenseRepositoryProvider.overrideWithValue(fakeRepo),
+        pendingSyncCountProvider.overrideWith(
+          (ref) => fakeRepo.watchExpenses().map(
+            (_) => fakeRepo.allRecords
+                .where((item) => item.syncStatus == SyncStatus.pending)
+                .length,
+          ),
+        ),
+      ],
+      child: const PocketLedgerApp(),
+    );
+  }
+
   testWidgets('AppShell renders 3 tabs and switches screens', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: PocketLedgerApp()));
+    await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -17,8 +39,8 @@ void main() {
     expect(find.text('Analytics'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
 
-    // Default tab is Home with Local Preview badge and empty state.
-    expect(find.text('Local Preview'), findsOneWidget);
+    // Default tab is Home with offline persistence badge and empty state.
+    expect(find.text('Saved offline'), findsOneWidget);
     expect(find.text('Safe to spend today'), findsOneWidget);
     expect(find.text('No expenses yet'), findsOneWidget);
 
@@ -41,7 +63,7 @@ void main() {
   testWidgets('QuickAddSheet validates input and supports add/edit/delete', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: PocketLedgerApp()));
+    await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
 
     // Open Quick Add sheet.
@@ -62,11 +84,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(r'$12.50'), findsOneWidget);
 
-    // Save expense and verify it appears on HomeScreen.
+    // Save expense and verify it appears on HomeScreen with pending badge.
     await tester.tap(find.text('Save Expense'));
     await tester.pumpAndSettle();
     expect(find.text('Uber'), findsOneWidget);
     expect(find.text(r'$12.50'), findsOneWidget);
+    expect(find.text('1 pending'), findsOneWidget);
     expect(find.text('No expenses yet'), findsNothing);
 
     // Tap expense to edit its title.
@@ -79,10 +102,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Uber Ride'), findsOneWidget);
 
-    // Soft-delete via tile delete button returns to empty state.
+    // Soft-delete via tile delete button hides it from active list while keeping row pending.
     await tester.tap(find.byTooltip('Delete expense'));
     await tester.pumpAndSettle();
     expect(find.text('No expenses yet'), findsOneWidget);
+    expect(find.text('1 pending'), findsOneWidget);
   });
 
   test('Themes use expected calm neutral base surfaces', () {

@@ -21,19 +21,24 @@ class HomeScreen extends ConsumerWidget {
     final textTheme = theme.textTheme;
 
     final expensesAsync = ref.watch(expensesStreamProvider);
+    final pendingSyncCount = ref.watch(pendingSyncCountProvider).value ?? 0;
     final budget = ref.watch(monthlyBudgetProvider);
     final safeToSpendMinor = ref.watch(safeToSpendPlaceholderMinorProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('PocketLedger'),
-        actions: const [
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 16),
             child: Center(
               child: SyncBadge(
-                label: 'Local Preview',
-                icon: Icons.cloud_off_outlined,
+                label: pendingSyncCount > 0
+                    ? '$pendingSyncCount pending'
+                    : 'Saved offline',
+                icon: pendingSyncCount > 0
+                    ? Icons.cloud_queue_outlined
+                    : Icons.cloud_off_outlined,
               ),
             ),
           ),

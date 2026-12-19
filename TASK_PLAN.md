@@ -17,18 +17,18 @@ Rule: Complete ONE phase at a time. Run `flutter analyze`, `flutter test`, test 
 - [x] Commit: `feat(theme): add design tokens and navigation shell`
 
 ## Phase 2 — Domain Models + Fake Repo CRUD + Quick Add Parser (Vertical Slice #1)
-- [ ] Create `Expense`, `Budget`, enums (`freezed`) using `int amountMinor`
-- [ ] Implement `QuickAddParser` (`"chai 250 food"`) + 6+ unit tests
-- [ ] Create abstract `ExpenseRepository` + in-memory fake repo + Riverpod notifier
-- [ ] Build `HomeScreen` (Safe-to-Spend card placeholder, Empty state, list) & `QuickAddSheet`
-- [ ] Commit: `feat(expenses): add domain models, quick-add parser, and CRUD UI`
+- [x] Create `Expense`, `Budget`, enums (`freezed`) using `int amountMinor`
+- [x] Implement `QuickAddParser` (`"chai 250 food"`) + 6+ unit tests
+- [x] Create abstract `ExpenseRepository` + in-memory fake repo + Riverpod notifier
+- [x] Build `HomeScreen` (Safe-to-Spend card placeholder, Empty state, list) & `QuickAddSheet`
+- [x] Commit: `feat(expenses): add domain models, quick-add parser, and CRUD UI`
 
 ## Phase 3 — Offline Storage with Drift (SQLite)
-- [ ] Define Drift `Expenses` and `ExchangeRates` tables + DAOs + codegen
-- [ ] Replace fake repo with `ExpenseRepositoryImpl` backed by Drift
-- [ ] Test Airplane Mode add/edit/delete + force-close restart persistence
-- [ ] Add repository unit tests using in-memory Drift DB
-- [ ] Commit: `feat(db): persist expenses offline with Drift`
+- [x] Define Drift `Expenses` and `ExchangeRates` tables + DAOs + codegen
+- [x] Replace fake repo with `ExpenseRepositoryImpl` backed by Drift
+- [x] Test Airplane Mode add/edit/delete + force-close restart persistence
+- [x] Add repository unit tests using in-memory Drift DB
+- [x] Commit: `feat(db): persist expenses offline with Drift`
 
 ## Phase 4 — Multi-Currency (`Dio` + Cache) & Safe-to-Spend Engine
 - [ ] Setup `Dio` client with timeout & retry interceptor + `AppConfig`

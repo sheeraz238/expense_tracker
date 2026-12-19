@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../data/in_memory_expense_repository.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/database/daos/expense_dao.dart';
+import '../data/expense_repository_impl.dart';
 import '../domain/budget.dart';
 import '../domain/expense.dart';
 import '../domain/expense_enums.dart';
@@ -14,15 +16,27 @@ final quickAddParserProvider = Provider<QuickAddParser>(
   (ref) => const QuickAddParser(),
 );
 
-final expenseRepositoryProvider = Provider<ExpenseRepository>((ref) {
-  final repository = InMemoryExpenseRepository();
-  ref.onDispose(repository.dispose);
-  return repository;
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
 });
+
+final expenseDaoProvider = Provider<ExpenseDao>(
+  (ref) => ref.watch(appDatabaseProvider).expenseDao,
+);
+
+final expenseRepositoryProvider = Provider<ExpenseRepository>(
+  (ref) => ExpenseRepositoryImpl(ref.watch(expenseDaoProvider)),
+);
 
 final expensesStreamProvider = StreamProvider<List<Expense>>((ref) {
   final repository = ref.watch(expenseRepositoryProvider);
   return repository.watchExpenses();
+});
+
+final pendingSyncCountProvider = StreamProvider<int>((ref) {
+  return ref.watch(expenseDaoProvider).watchPendingSyncCount();
 });
 
 /// Mock monthly budget placeholder until Phase 4 currency conversion & settings.
