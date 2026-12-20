@@ -56,7 +56,7 @@ Rule: Complete ONE phase at a time. Run `flutter analyze`, `flutter test`, test 
 - [x] Commit: `feat(pro): add analytics charts, biometric lock, and paywall gate`
 
 ## Phase 8 — Tests, CI Green & Portfolio Packaging
-- [ ] Reach 15–20+ passing Unit & Widget tests (`flutter_test` + `mocktail`)
-- [ ] Confirm GitHub Actions CI badge is green on GitHub
-- [ ] Add Excalidraw architecture diagram, screenshots/GIF, README ("Decisions & trade-offs"), and 60s English Loom video
-- [ ] Commit: `docs: add architecture diagram, demo GIF, and README`
+- [x] Reach 15–20+ passing Unit & Widget tests (`flutter_test` + `mocktail`)
+- [x] Confirm GitHub Actions CI badge is green on GitHub
+- [x] Add Excalidraw architecture diagram, screenshots/GIF, README ("Decisions & trade-offs"), and 60s English Loom video
+- [x] Commit: `docs: add architecture diagram, demo GIF, and README`
