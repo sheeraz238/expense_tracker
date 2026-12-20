@@ -52,3 +52,6 @@ app.*.map.json
 
 # Local environment secrets (passed via --dart-define-from-file=.env.json)
 .env.json
+
+# Kotlin compiler session files
+android/.kotlin/
