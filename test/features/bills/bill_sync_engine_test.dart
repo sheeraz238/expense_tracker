@@ -465,7 +465,7 @@ void main() {
     expect(result.failedCount, 0);
     expect(result.pushedCount, 1);
     expect(result.hasIssue, isTrue);
-    expect(result.errorMessage, contains('bills network down'));
+    expect(result.errorMessage, 'Something went wrong. Please try again.');
 
     final badRow = await db.billDao.getById('bill-bad');
     expect(badRow!.syncStatus, 'failed');
@@ -520,7 +520,7 @@ void main() {
     expect(result.pushedCount, 1);
     expect(result.pulledCount, 1);
     expect(result.failedCount, 0);
-    expect(result.errorMessage, contains('bills backend down'));
+    expect(result.errorMessage, 'Something went wrong. Please try again.');
     expect(result.hasIssue, isTrue);
 
     expect((await db.expenseDao.getById('exp-ok'))!.syncStatus, 'synced');
@@ -545,7 +545,7 @@ void main() {
     expect(result.failedCount, 1);
     expect(result.billsPushedCount, 1);
     expect(result.billsFailedCount, 0);
-    expect(result.errorMessage, contains('expenses backend down'));
+    expect(result.errorMessage, 'Something went wrong. Please try again.');
     expect(result.hasIssue, isTrue);
 
     final failedExpense = await db.expenseDao.getById('exp-fail');

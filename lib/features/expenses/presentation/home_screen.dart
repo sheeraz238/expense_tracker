@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/errors/app_error_mapper.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/sync_badge.dart';
@@ -28,6 +29,7 @@ class HomeScreen extends ConsumerWidget {
     final unsyncedCount = ref.watch(unsyncedSyncCountProvider).value ?? 0;
     final ratesAsync = ref.watch(exchangeRatesProvider);
     final baseCurrency = ref.watch(baseCurrencyProvider);
+    final isCurrencyApiConfigured = ref.watch(currencyApiConfiguredProvider);
     final safeToSpend = ref.watch(safeToSpendProvider);
     final (syncLabel, syncIcon) = _syncBadgeVisual(syncState, unsyncedCount);
 
@@ -68,6 +70,7 @@ class HomeScreen extends ConsumerWidget {
                       summary: safeToSpend,
                       ratesAsync: ratesAsync,
                       isExpensesLoading: expensesAsync.isLoading,
+                      isCurrencyApiConfigured: isCurrencyApiConfigured,
                     ),
                     const SizedBox(height: 12),
                     const UpcomingBillsStrip(),
@@ -89,7 +92,7 @@ class HomeScreen extends ConsumerWidget {
                   child: EmptyStateView(
                     icon: Icons.error_outline,
                     title: 'Could not load expenses',
-                    message: error.toString(),
+                    message: AppErrorMapper.userMessage(error),
                     actionLabel: 'Retry',
                     onAction: () => ref.invalidate(expensesStreamProvider),
                   ),
@@ -190,11 +193,13 @@ class _SafeToSpendCard extends StatelessWidget {
     required this.summary,
     required this.ratesAsync,
     required this.isExpensesLoading,
+    required this.isCurrencyApiConfigured,
   });
 
   final SafeToSpendSummary summary;
   final AsyncValue<ExchangeRatesSnapshot> ratesAsync;
   final bool isExpensesLoading;
+  final bool isCurrencyApiConfigured;
 
   @override
   Widget build(BuildContext context) {
@@ -202,11 +207,30 @@ class _SafeToSpendCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
 
-    final rateStatusText = ratesAsync.when(
-      loading: () => 'Checking exchange rates...',
-      error: (_, _) => 'Rates offline • showing base currency only',
-      data: (snapshot) => snapshot.isFromCache ? 'Cached rates' : 'Live rates',
-    );
+    final hasSnapshot = ratesAsync.hasValue;
+    final hasRateError = ratesAsync.hasError;
+    final String rateStatusText;
+    final IconData rateStatusIcon;
+    if (!isCurrencyApiConfigured) {
+      rateStatusText = 'Base currency only';
+      rateStatusIcon = Icons.public;
+    } else if (hasRateError) {
+      // Riverpod keeps async failures in a retrying loading state with
+      // `hasError` set, so surface the offline status immediately.
+      rateStatusText = hasSnapshot
+          ? 'Rates offline • cached'
+          : 'Rates offline • base currency only';
+      rateStatusIcon = Icons.cloud_off_outlined;
+    } else if (ratesAsync.isLoading) {
+      rateStatusText = 'Checking exchange rates...';
+      rateStatusIcon = Icons.sync;
+    } else {
+      final isFromCache = ratesAsync.value?.isFromCache ?? false;
+      rateStatusText = isFromCache ? 'Cached rates' : 'Live rates';
+      rateStatusIcon = isFromCache
+          ? Icons.cloud_queue_outlined
+          : Icons.cloud_done_outlined;
+    }
 
     final dayLabel = summary.remainingDaysInclusive == 1 ? 'day' : 'days';
     final statusLine = summary.isOverBudget
@@ -219,20 +243,29 @@ class _SafeToSpendCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              'Safe to spend today',
+              style: textTheme.labelLarge?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
+                Icon(
+                  rateStatusIcon,
+                  size: 13,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
                   child: Text(
-                    'Safe to spend today',
-                    style: textTheme.labelLarge?.copyWith(
+                    rateStatusText,
+                    key: const ValueKey('safe-to-spend-rate-status'),
+                    style: textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
-                  ),
-                ),
-                Text(
-                  rateStatusText,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

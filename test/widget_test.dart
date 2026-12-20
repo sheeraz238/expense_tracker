@@ -11,7 +11,9 @@ import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
 import 'package:expense_tracker/features/expenses/presentation/expense_providers.dart';
 import 'package:expense_tracker/features/expenses/presentation/sync_providers.dart';
 import 'package:expense_tracker/features/settings/domain/auth_repository.dart';
+import 'package:expense_tracker/features/settings/data/user_preferences_store.dart';
 import 'package:expense_tracker/features/settings/presentation/auth_providers.dart';
+import 'package:expense_tracker/features/settings/presentation/user_preferences_providers.dart';
 import 'package:expense_tracker/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +42,9 @@ void main() {
       overrides: [
         expenseRepositoryProvider.overrideWithValue(fakeRepo),
         billRepositoryProvider.overrideWithValue(fakeBillRepo),
+        userPreferencesStoreProvider.overrideWithValue(
+          InMemoryUserPreferencesStore(),
+        ),
         isSupabaseConfiguredProvider.overrideWithValue(false),
         authRepositoryProvider.overrideWithValue(
           const UnconfiguredAuthRepository(),
@@ -83,7 +88,7 @@ void main() {
     // Switch to Analytics tab.
     await tester.tap(find.text('Analytics'));
     await tester.pumpAndSettle();
-    expect(find.text('No insights yet'), findsOneWidget);
+    expect(find.text('No spending this month'), findsOneWidget);
 
     // Switch to Settings tab.
     await tester.tap(find.text('Settings'));

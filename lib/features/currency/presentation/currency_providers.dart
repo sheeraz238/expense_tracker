@@ -1,10 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/database/daos/exchange_rate_dao.dart';
+import '../../../core/database/database_providers.dart';
 import '../../../core/network/dio_client.dart';
 import '../../expenses/domain/expense_enums.dart';
-import '../../expenses/presentation/expense_providers.dart';
+import '../../settings/domain/user_preferences.dart';
+import '../../settings/presentation/user_preferences_providers.dart';
 import '../data/currency_remote_data_source.dart';
 import '../data/currency_repository_impl.dart';
 import '../domain/currency_repository.dart';
@@ -31,20 +34,18 @@ final currencyRepositoryProvider = Provider<CurrencyRepository>(
   ),
 );
 
+/// Whether compile-time currency API configuration is present.
+final currencyApiConfiguredProvider = Provider<bool>(
+  (ref) => AppConfig.isCurrencyApiConfigured,
+);
+
 /// Selected base currency for budgeting and Safe-to-Spend calculations.
-final baseCurrencyProvider =
-    NotifierProvider<BaseCurrencyController, CurrencyCode>(
-      BaseCurrencyController.new,
-    );
-
-class BaseCurrencyController extends Notifier<CurrencyCode> {
-  @override
-  CurrencyCode build() => CurrencyCode.USD;
-
-  void select(CurrencyCode code) {
-    state = code;
-  }
-}
+///
+/// Reads from persisted user preferences and reacts immediately to updates.
+final baseCurrencyProvider = Provider<CurrencyCode>((ref) {
+  final preferences = ref.watch(userPreferencesProvider).value;
+  return preferences?.baseCurrency ?? UserPreferences.defaultBaseCurrency;
+});
 
 /// Latest exchange rates for the active [baseCurrencyProvider].
 final exchangeRatesProvider = FutureProvider<ExchangeRatesSnapshot>((ref) {

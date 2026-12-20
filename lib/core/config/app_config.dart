@@ -25,4 +25,10 @@ abstract final class AppConfig {
   static bool get hasCurrencyApiBaseUrl => currencyApiBaseUrl.trim().isNotEmpty;
 
   static bool get hasCurrencyApiKey => currencyApiKey.trim().isNotEmpty;
+
+  /// Whether the FX API can be called at all in this build.
+  ///
+  /// API keys are optional for compatible endpoints; only the base URL is
+  /// required.
+  static bool get isCurrencyApiConfigured => hasCurrencyApiBaseUrl;
 }

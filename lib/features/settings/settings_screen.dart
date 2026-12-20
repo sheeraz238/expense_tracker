@@ -4,11 +4,16 @@ import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_text_styles.dart';
+import '../../../core/errors/app_error_mapper.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../core/database/database_providers.dart';
+import '../expenses/domain/expense_enums.dart';
+import '../expenses/presentation/money_formatter.dart';
 import '../expenses/presentation/sync_providers.dart';
 import 'domain/auth_repository.dart';
+import 'domain/user_preferences.dart';
 import 'presentation/auth_providers.dart';
+import 'presentation/user_preferences_providers.dart';
 
 /// Settings screen with Account & Cloud Sync controls.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -21,12 +26,101 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _budgetController = TextEditingController();
+
+  bool _budgetEdited = false;
+  String? _budgetError;
+  String? _budgetConfirmation;
+  String? _currencyError;
+  String? _currencyConfirmation;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial =
+        ref.read(userPreferencesProvider).value ?? UserPreferences.defaults;
+    _budgetController.text = MoneyFormatter.toInputString(
+      initial.monthlyBudgetMinor,
+    );
+    ref.listenManual<AsyncValue<UserPreferences>>(userPreferencesProvider, (
+      previous,
+      next,
+    ) {
+      final preferences = next.value;
+      if (preferences == null || _budgetEdited) {
+        return;
+      }
+      final formatted = MoneyFormatter.toInputString(
+        preferences.monthlyBudgetMinor,
+      );
+      if (_budgetController.text != formatted) {
+        _budgetController.text = formatted;
+      }
+    });
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _budgetController.dispose();
     super.dispose();
+  }
+
+  Future<void> _selectCurrency(CurrencyCode code) async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _currencyError = null;
+      _currencyConfirmation = null;
+      _budgetConfirmation = null;
+    });
+    final saved = await ref
+        .read(userPreferencesProvider.notifier)
+        .setBaseCurrency(code);
+    if (!mounted) {
+      return;
+    }
+    final preferences =
+        ref.read(userPreferencesProvider).value ?? UserPreferences.defaults;
+    setState(() {
+      if (saved) {
+        _currencyConfirmation =
+            'Base currency set to ${code.code}. Saved budget is kept as '
+            '${MoneyFormatter.format(preferences.monthlyBudgetMinor, code)} '
+            '(not auto-converted).';
+      } else {
+        _currencyError = 'Could not save base currency. Please try again.';
+      }
+    });
+  }
+
+  Future<void> _saveBudget() async {
+    FocusScope.of(context).unfocus();
+    final result = await ref
+        .read(userPreferencesProvider.notifier)
+        .updateMonthlyBudgetFromText(_budgetController.text);
+    if (!mounted) {
+      return;
+    }
+
+    if (result.isSaved) {
+      final preferences =
+          ref.read(userPreferencesProvider).value ?? UserPreferences.defaults;
+      final amountMinor = result.amountMinor!;
+      _budgetEdited = false;
+      setState(() {
+        _budgetError = null;
+        _budgetConfirmation =
+            'Budget saved: '
+            '${MoneyFormatter.format(amountMinor, preferences.baseCurrency)} '
+            '(${preferences.baseCurrency.code})';
+      });
+    } else {
+      setState(() {
+        _budgetError = result.errorMessage ?? 'Enter a valid monthly budget.';
+        _budgetConfirmation = null;
+      });
+    }
   }
 
   Future<void> _signIn() async {
@@ -99,6 +193,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final syncState = ref.watch(syncStateProvider);
     final syncRun = ref.watch(syncControllerProvider);
     final unsyncedCount = ref.watch(unsyncedSyncCountProvider).value ?? 0;
+    final preferences =
+        ref.watch(userPreferencesProvider).value ?? UserPreferences.defaults;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -108,6 +204,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                'Budget & Currency',
+                style: textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: _buildBudgetCurrencySection(preferences),
+                ),
+              ),
+              const SizedBox(height: 20),
               Text(
                 'Account & Cloud Sync',
                 style: textTheme.titleMedium?.copyWith(
@@ -136,6 +247,96 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Widget _buildBudgetCurrencySection(UserPreferences preferences) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Base currency',
+          style: textTheme.labelMedium?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final code in CurrencyCode.values)
+              ChoiceChip(
+                key: ValueKey('settings-currency-${code.code}'),
+                label: Text(code.code),
+                selected: preferences.baseCurrency == code,
+                onSelected: (_) => _selectCurrency(code),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          key: const ValueKey('settings-budget-field'),
+          controller: _budgetController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: AppTextStyles.tabular(
+            textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ) ??
+                const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          onChanged: (_) {
+            _budgetEdited = true;
+            if (_budgetError != null || _budgetConfirmation != null) {
+              setState(() {
+                _budgetError = null;
+                _budgetConfirmation = null;
+              });
+            }
+          },
+          decoration: InputDecoration(
+            labelText: 'Monthly budget (${preferences.baseCurrency.code})',
+            prefixText: '${preferences.baseCurrency.symbol} ',
+            suffixText: preferences.baseCurrency.code,
+            helperText:
+                'Budget currency: ${preferences.baseCurrency.code}. '
+                'Changing currency does not auto-convert this saved amount.',
+            helperMaxLines: 2,
+            errorText: _budgetError,
+            errorMaxLines: 2,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          key: const ValueKey('settings-save-budget'),
+          onPressed: _saveBudget,
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: const Text('Save Budget'),
+        ),
+        if (_budgetConfirmation != null) ...[
+          const SizedBox(height: 12),
+          _InlineMessage(message: _budgetConfirmation!, isError: false),
+        ],
+        if (_currencyConfirmation != null) ...[
+          const SizedBox(height: 12),
+          _InlineMessage(message: _currencyConfirmation!, isError: false),
+        ],
+        if (_currencyError != null) ...[
+          const SizedBox(height: 12),
+          _InlineMessage(message: _currencyError!, isError: true),
+        ],
+      ],
+    );
+  }
+
   Widget _buildAccountSection({
     required bool configured,
     required AsyncValue<AuthUser?> authAsync,
@@ -154,7 +355,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Center(child: CircularProgressIndicator()),
       ),
       error: (error, _) => _InlineMessage(
-        message: 'Could not load account state: $error',
+        message:
+            'Could not load account state. '
+            '${AppErrorMapper.userMessage(error)}',
         isError: true,
       ),
       data: (user) {

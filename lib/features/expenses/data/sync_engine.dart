@@ -3,6 +3,8 @@ import 'dart:io';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/bill_dao.dart';
 import '../../../core/database/daos/expense_dao.dart';
+import '../../../core/errors/app_error_mapper.dart';
+import '../../../core/errors/error_logger.dart';
 import '../../bills/data/bill_mapper.dart';
 import '../../bills/data/bill_remote_data_source.dart';
 import '../../bills/domain/recurring_bill.dart';
@@ -149,10 +151,12 @@ class SyncEngine {
     SyncCursors cursors;
     try {
       cursors = await cursorStore.prepareForUser(userId);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Sync cursor load failed', error, stackTrace);
       return SyncResult(
         didRun: true,
-        errorMessage: 'Could not read sync cursor: $error',
+        errorMessage:
+            'Could not read sync state. ${AppErrorMapper.userMessage(error)}',
       );
     }
 
@@ -163,10 +167,11 @@ class SyncEngine {
         manual: manual,
         cursor: cursors.lastExpensesPulledAtUtc,
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Expense sync failed', error, stackTrace);
       expensesResult = _SyncSectionResult(
         cursor: cursors.lastExpensesPulledAtUtc,
-        errorMessage: error.toString(),
+        errorMessage: AppErrorMapper.userMessage(error),
       );
     }
 
@@ -177,10 +182,11 @@ class SyncEngine {
         manual: manual,
         cursor: cursors.lastBillsPulledAtUtc,
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Bill sync failed', error, stackTrace);
       billsResult = _SyncSectionResult(
         cursor: cursors.lastBillsPulledAtUtc,
-        errorMessage: error.toString(),
+        errorMessage: AppErrorMapper.userMessage(error),
       );
     }
 
@@ -218,10 +224,17 @@ class SyncEngine {
     List<ExpenseRow> pendingRows;
     try {
       pendingRows = await expenseDao.getPendingExpenses();
-    } catch (error) {
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical(
+        'Load pending expenses failed',
+        error,
+        stackTrace,
+      );
       return _SyncSectionResult(
         cursor: cursor,
-        errorMessage: 'Could not load pending expenses: $error',
+        errorMessage:
+            'Could not load pending expenses. '
+            '${AppErrorMapper.userMessage(error)}',
       );
     }
 
@@ -248,7 +261,9 @@ class SyncEngine {
               expectedUpdatedAt: expectedUpdatedAt,
             );
             failedCount++;
-            errorMessage ??= 'Receipt file is missing for expense ${row.id}.';
+            errorMessage ??=
+                'A receipt image is missing on this device and could not '
+                'be uploaded.';
             continue;
           }
 
@@ -296,9 +311,10 @@ class SyncEngine {
         if (markedSynced) {
           pushedCount++;
         }
-      } catch (error) {
+      } catch (error, stackTrace) {
         failedCount++;
-        errorMessage ??= error.toString();
+        ErrorLogger.logTechnical('Expense push failed', error, stackTrace);
+        errorMessage ??= AppErrorMapper.userMessage(error);
         try {
           await expenseDao.markSyncFailed(
             id: row.id,
@@ -340,8 +356,9 @@ class SyncEngine {
         );
         newCursor = maxReturnedUpdatedAt;
       }
-    } catch (error) {
-      errorMessage ??= error.toString();
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Expense pull failed', error, stackTrace);
+      errorMessage ??= AppErrorMapper.userMessage(error);
     }
 
     return _SyncSectionResult(
@@ -370,10 +387,13 @@ class SyncEngine {
     List<RecurringBillRow> pendingRows;
     try {
       pendingRows = await billDao.getPendingBills();
-    } catch (error) {
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Load pending bills failed', error, stackTrace);
       return _SyncSectionResult(
         cursor: cursor,
-        errorMessage: 'Could not load pending bills: $error',
+        errorMessage:
+            'Could not load pending bills. '
+            '${AppErrorMapper.userMessage(error)}',
       );
     }
 
@@ -408,9 +428,10 @@ class SyncEngine {
         if (markedSynced) {
           pushedCount++;
         }
-      } catch (error) {
+      } catch (error, stackTrace) {
         failedCount++;
-        errorMessage ??= error.toString();
+        ErrorLogger.logTechnical('Bill push failed', error, stackTrace);
+        errorMessage ??= AppErrorMapper.userMessage(error);
         try {
           await billDao.markSyncFailed(
             id: row.id,
@@ -452,8 +473,9 @@ class SyncEngine {
         );
         newCursor = maxReturnedUpdatedAt;
       }
-    } catch (error) {
-      errorMessage ??= error.toString();
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Bill pull failed', error, stackTrace);
+      errorMessage ??= AppErrorMapper.userMessage(error);
     }
 
     return _SyncSectionResult(

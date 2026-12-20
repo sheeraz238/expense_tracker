@@ -50,10 +50,10 @@ Rule: Complete ONE phase at a time. Run `flutter analyze`, `flutter test`, test 
 - [x] Commit: `feat(sync): add Supabase auth, private receipt upload, and offline sync`
 
 ## Phase 7 — Analytics, Biometric Lock & Paywall Gate
-- [ ] Build `AnalyticsScreen` with `fl_chart` (monthly trend + category breakdown)
-- [ ] Add optional `local_auth` Lock Gate screen
-- [ ] Add `FeatureGate` (`isPro` Riverpod provider), Paywall sheet, and Pro-gated CSV export
-- [ ] Commit: `feat(pro): add analytics charts, biometric lock, and paywall gate`
+- [x] Build `AnalyticsScreen` with `fl_chart` (monthly trend + category breakdown)
+- [x] Add optional `local_auth` Lock Gate screen
+- [x] Add `FeatureGate` (`isPro` Riverpod provider), Paywall sheet, and Pro-gated CSV export
+- [x] Commit: `feat(pro): add analytics charts, biometric lock, and paywall gate`
 
 ## Phase 8 — Tests, CI Green & Portfolio Packaging
 - [ ] Reach 15–20+ passing Unit & Widget tests (`flutter_test` + `mocktail`)

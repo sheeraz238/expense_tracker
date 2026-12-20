@@ -13,8 +13,10 @@ import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
 import 'package:expense_tracker/features/expenses/presentation/expense_providers.dart';
 import 'package:expense_tracker/features/expenses/presentation/home_screen.dart';
 import 'package:expense_tracker/features/expenses/presentation/sync_providers.dart';
+import 'package:expense_tracker/features/settings/data/user_preferences_store.dart';
 import 'package:expense_tracker/features/settings/domain/auth_repository.dart';
 import 'package:expense_tracker/features/settings/presentation/auth_providers.dart';
+import 'package:expense_tracker/features/settings/presentation/user_preferences_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +42,9 @@ void main() {
       overrides: [
         expenseRepositoryProvider.overrideWithValue(expenseRepo),
         billRepositoryProvider.overrideWithValue(billRepo),
+        userPreferencesStoreProvider.overrideWithValue(
+          InMemoryUserPreferencesStore(),
+        ),
         isSupabaseConfiguredProvider.overrideWithValue(false),
         authRepositoryProvider.overrideWithValue(
           const UnconfiguredAuthRepository(),
@@ -89,6 +94,16 @@ void main() {
 
     await tester.enterText(find.byType(TextField).at(0), 'Rent');
     await tester.enterText(find.byType(TextField).at(1), '1200');
+    // Pick a deterministic due day instead of depending on DateTime.now().
+    final dueDayDropdown = find.byType(DropdownButtonFormField<int>);
+    await tester.ensureVisible(dueDayDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(dueDayDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day 15').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add Bill'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add Bill'));
     await tester.pumpAndSettle();
 

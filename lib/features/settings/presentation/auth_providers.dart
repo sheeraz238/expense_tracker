@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
 import '../../../core/config/app_config.dart';
+import '../../../core/errors/app_error_mapper.dart';
+import '../../../core/errors/error_logger.dart';
 import '../data/supabase_auth_repository.dart';
 import '../domain/auth_repository.dart';
 
@@ -64,10 +66,9 @@ class AuthController extends Notifier<AuthUiState> {
     } on AuthFailure catch (error) {
       state = AuthUiState(errorMessage: error.message);
       return false;
-    } catch (_) {
-      state = const AuthUiState(
-        errorMessage: 'Could not sign in. Please try again.',
-      );
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Sign in failed', error, stackTrace);
+      state = AuthUiState(errorMessage: AppErrorMapper.userMessage(error));
       return false;
     }
   }
@@ -94,10 +95,9 @@ class AuthController extends Notifier<AuthUiState> {
     } on AuthFailure catch (error) {
       state = AuthUiState(errorMessage: error.message);
       return false;
-    } catch (_) {
-      state = const AuthUiState(
-        errorMessage: 'Could not create account. Please try again.',
-      );
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Sign up failed', error, stackTrace);
+      state = AuthUiState(errorMessage: AppErrorMapper.userMessage(error));
       return false;
     }
   }
@@ -112,10 +112,9 @@ class AuthController extends Notifier<AuthUiState> {
       state = const AuthUiState(infoMessage: 'Signed out.');
     } on AuthFailure catch (error) {
       state = AuthUiState(errorMessage: error.message);
-    } catch (_) {
-      state = const AuthUiState(
-        errorMessage: 'Could not sign out. Please try again.',
-      );
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Sign out failed', error, stackTrace);
+      state = AuthUiState(errorMessage: AppErrorMapper.userMessage(error));
     }
   }
 

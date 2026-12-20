@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
 import '../../../core/database/database_providers.dart';
+import '../../../core/errors/app_error_mapper.dart';
+import '../../../core/errors/error_logger.dart';
 import '../../../core/network/connectivity_providers.dart';
 import '../../bills/data/bill_remote_data_source.dart';
 import '../../settings/domain/auth_repository.dart';
@@ -175,8 +177,9 @@ class SyncController extends Notifier<SyncRunState> {
             : null,
       );
       return result;
-    } catch (error) {
-      final message = error.toString();
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Sync run failed', error, stackTrace);
+      final message = AppErrorMapper.userMessage(error);
       state = SyncRunState(
         isSyncing: false,
         lastSyncedAtUtc: state.lastSyncedAtUtc,

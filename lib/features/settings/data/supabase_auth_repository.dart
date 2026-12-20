@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 
+import '../../../core/errors/app_error_mapper.dart';
+import '../../../core/errors/error_logger.dart';
 import '../domain/auth_repository.dart';
 
 /// Supabase email/password auth implementation.
@@ -36,10 +38,9 @@ class SupabaseAuthRepository implements AuthRepository {
       return user;
     } on AuthFailure {
       rethrow;
-    } on AuthException catch (error) {
-      throw AuthFailure(_messageFor(error));
-    } catch (_) {
-      throw const AuthFailure('Could not sign in. Please try again.');
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Sign in failed', error, stackTrace);
+      throw AuthFailure(AppErrorMapper.userMessage(error));
     }
   }
 
@@ -63,10 +64,9 @@ class SupabaseAuthRepository implements AuthRepository {
       );
     } on AuthFailure {
       rethrow;
-    } on AuthException catch (error) {
-      throw AuthFailure(_messageFor(error));
-    } catch (_) {
-      throw const AuthFailure('Could not create account. Please try again.');
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Sign up failed', error, stackTrace);
+      throw AuthFailure(AppErrorMapper.userMessage(error));
     }
   }
 
@@ -74,10 +74,9 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     try {
       await _client.auth.signOut();
-    } on AuthException catch (error) {
-      throw AuthFailure(_messageFor(error));
-    } catch (_) {
-      throw const AuthFailure('Could not sign out. Please try again.');
+    } catch (error, stackTrace) {
+      ErrorLogger.logTechnical('Sign out failed', error, stackTrace);
+      throw AuthFailure(AppErrorMapper.userMessage(error));
     }
   }
 
@@ -86,10 +85,5 @@ class SupabaseAuthRepository implements AuthRepository {
       return null;
     }
     return AuthUser(id: user.id, email: user.email ?? '');
-  }
-
-  static String _messageFor(AuthException error) {
-    final message = error.message.trim();
-    return message.isEmpty ? 'Authentication failed.' : message;
   }
 }

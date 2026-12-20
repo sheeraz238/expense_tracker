@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_providers.dart';
 import '../../currency/presentation/currency_providers.dart';
+import '../../settings/domain/user_preferences.dart';
 import '../../settings/presentation/auth_providers.dart';
+import '../../settings/presentation/user_preferences_providers.dart';
 import '../data/expense_repository_impl.dart';
 import '../data/receipt_storage_service.dart';
 import '../domain/budget.dart';
@@ -40,16 +42,17 @@ final expensesStreamProvider = StreamProvider<List<Expense>>((ref) {
   return repository.watchExpenses();
 });
 
-/// Mock monthly budget driven by [baseCurrencyProvider] until Settings editor.
+/// Monthly budget driven by persisted user preferences and base currency.
 final monthlyBudgetProvider = Provider<Budget>((ref) {
-  final baseCurrency = ref.watch(baseCurrencyProvider);
+  final preferences =
+      ref.watch(userPreferencesProvider).value ?? UserPreferences.defaults;
   final now = DateTime.now();
   final monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
   return Budget(
-    id: 'mock-monthly-budget',
+    id: 'local-monthly-budget',
     monthKey: monthKey,
-    limitMinor: 150000, // 1,500.00 in base currency
-    currency: baseCurrency,
+    limitMinor: preferences.monthlyBudgetMinor,
+    currency: preferences.baseCurrency,
   );
 });
 

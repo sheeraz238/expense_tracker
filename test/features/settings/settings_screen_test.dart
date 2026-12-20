@@ -14,8 +14,10 @@ import 'package:expense_tracker/features/expenses/data/sync_engine.dart';
 import 'package:expense_tracker/features/expenses/domain/expense.dart';
 import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
 import 'package:expense_tracker/features/expenses/presentation/sync_providers.dart';
+import 'package:expense_tracker/features/settings/data/user_preferences_store.dart';
 import 'package:expense_tracker/features/settings/domain/auth_repository.dart';
 import 'package:expense_tracker/features/settings/presentation/auth_providers.dart';
+import 'package:expense_tracker/features/settings/presentation/user_preferences_providers.dart';
 import 'package:expense_tracker/features/settings/settings_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,6 +160,9 @@ void main() {
         authRepositoryProvider.overrideWithValue(auth),
         appDatabaseProvider.overrideWithValue(db),
         syncCursorStoreProvider.overrideWithValue(cursorStore),
+        userPreferencesStoreProvider.overrideWithValue(
+          InMemoryUserPreferencesStore(),
+        ),
         unsyncedSyncCountProvider.overrideWith(
           (ref) => Stream<int>.value(unsyncedCount),
         ),
@@ -221,6 +226,8 @@ void main() {
       find.byKey(const ValueKey('settings-password-field')),
       'secret123',
     );
+    await tester.ensureVisible(find.text('Sign In'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign In'));
     await tester.pumpAndSettle();
 
@@ -293,6 +300,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('alice@example.com'), findsOneWidget);
+      await tester.ensureVisible(find.text('Sign Out'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sign Out'));
       await tester.pumpAndSettle();
 
@@ -306,6 +315,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(auth.signOutCalls, 0);
 
+      await tester.ensureVisible(find.text('Sign Out'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sign Out'));
       await tester.pumpAndSettle();
       await tester.tap(

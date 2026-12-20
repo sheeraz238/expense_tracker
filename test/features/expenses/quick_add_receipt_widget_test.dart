@@ -15,8 +15,10 @@ import 'package:expense_tracker/features/expenses/domain/expense_enums.dart';
 import 'package:expense_tracker/features/expenses/presentation/expense_providers.dart';
 import 'package:expense_tracker/features/expenses/presentation/home_screen.dart';
 import 'package:expense_tracker/features/expenses/presentation/sync_providers.dart';
+import 'package:expense_tracker/features/settings/data/user_preferences_store.dart';
 import 'package:expense_tracker/features/settings/domain/auth_repository.dart';
 import 'package:expense_tracker/features/settings/presentation/auth_providers.dart';
+import 'package:expense_tracker/features/settings/presentation/user_preferences_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,6 +91,9 @@ void main() {
         expenseRepositoryProvider.overrideWithValue(expenseRepo),
         billRepositoryProvider.overrideWithValue(billRepo),
         receiptStorageProvider.overrideWithValue(receiptStorage),
+        userPreferencesStoreProvider.overrideWithValue(
+          InMemoryUserPreferencesStore(),
+        ),
         isSupabaseConfiguredProvider.overrideWithValue(false),
         authRepositoryProvider.overrideWithValue(
           const UnconfiguredAuthRepository(),
