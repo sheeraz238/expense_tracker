@@ -95,7 +95,7 @@ void main() {
       expect(find.text('Budget & Currency'), findsOneWidget);
       expect(find.text('Monthly budget (USD)'), findsOneWidget);
       expect(
-        find.textContaining('Changing currency does not auto-convert'),
+        find.textContaining('Changing base currency does not auto-convert'),
         findsOneWidget,
       );
 

@@ -251,6 +251,8 @@ void main() {
     expect(find.text('All changes synced'), findsOneWidget);
     final callsAfterSignInSync = remote.fetchUpdatedSinceCalls;
 
+    await tester.ensureVisible(find.text('Sync Now'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sync Now'));
     await tester.pumpAndSettle();
 

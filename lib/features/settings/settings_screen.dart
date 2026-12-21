@@ -68,12 +68,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _selectCurrency(CurrencyCode code) async {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _currencyError = null;
-      _currencyConfirmation = null;
-      _budgetConfirmation = null;
-    });
     final saved = await ref
         .read(userPreferencesProvider.notifier)
         .setBaseCurrency(code);
@@ -84,11 +78,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ref.read(userPreferencesProvider).value ?? UserPreferences.defaults;
     setState(() {
       if (saved) {
+        _currencyError = null;
         _currencyConfirmation =
             'Base currency set to ${code.code}. Saved budget is kept as '
             '${MoneyFormatter.format(preferences.monthlyBudgetMinor, code)} '
             '(not auto-converted).';
       } else {
+        _currencyConfirmation = null;
         _currencyError = 'Could not save base currency. Please try again.';
       }
     });
@@ -200,6 +196,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -271,6 +268,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 key: ValueKey('settings-currency-${code.code}'),
                 label: Text(code.code),
                 selected: preferences.baseCurrency == code,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                side: BorderSide(
+                  color: preferences.baseCurrency == code
+                      ? colorScheme.primary
+                      : colorScheme.outlineVariant,
+                ),
+                selectedColor: colorScheme.primaryContainer,
+                labelStyle: textTheme.labelLarge?.copyWith(
+                  color: preferences.baseCurrency == code
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
                 onSelected: (_) => _selectCurrency(code),
               ),
           ],
@@ -301,8 +318,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             prefixText: '${preferences.baseCurrency.symbol} ',
             suffixText: preferences.baseCurrency.code,
             helperText:
-                'Budget currency: ${preferences.baseCurrency.code}. '
-                'Changing currency does not auto-convert this saved amount.',
+                'Changing base currency does not auto-convert this saved '
+                'amount.',
             helperMaxLines: 2,
             errorText: _budgetError,
             errorMaxLines: 2,
@@ -321,18 +338,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           child: const Text('Save Budget'),
         ),
-        if (_budgetConfirmation != null) ...[
-          const SizedBox(height: 12),
-          _InlineMessage(message: _budgetConfirmation!, isError: false),
-        ],
-        if (_currencyConfirmation != null) ...[
-          const SizedBox(height: 12),
-          _InlineMessage(message: _currencyConfirmation!, isError: false),
-        ],
-        if (_currencyError != null) ...[
-          const SizedBox(height: 12),
-          _InlineMessage(message: _currencyError!, isError: true),
-        ],
+        const SizedBox(height: 12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 42),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_budgetConfirmation != null)
+                _InlineMessage(message: _budgetConfirmation!, isError: false),
+              if (_budgetConfirmation != null &&
+                  (_currencyConfirmation != null || _currencyError != null))
+                const SizedBox(height: 8),
+              if (_currencyConfirmation != null)
+                _InlineMessage(message: _currencyConfirmation!, isError: false),
+              if (_currencyError != null)
+                _InlineMessage(message: _currencyError!, isError: true),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -397,6 +421,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
           autocorrect: false,
+          onChanged: (_) {
+            if (ref.read(authControllerProvider).errorMessage != null) {
+              ref.read(authControllerProvider.notifier).clearMessages();
+            }
+          },
           decoration: InputDecoration(
             labelText: 'Email',
             hintText: 'you@example.com',
@@ -412,6 +441,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           obscureText: true,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _signIn(),
+          onChanged: (_) {
+            if (ref.read(authControllerProvider).errorMessage != null) {
+              ref.read(authControllerProvider.notifier).clearMessages();
+            }
+          },
           decoration: InputDecoration(
             labelText: 'Password',
             prefixIcon: const Icon(Icons.lock_outline),
@@ -533,6 +567,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         if (authState.errorMessage != null) ...[
           const SizedBox(height: 12),
           _InlineMessage(message: authState.errorMessage!, isError: true),
+        ],
+        if (authState.infoMessage != null) ...[
+          const SizedBox(height: 12),
+          _InlineMessage(message: authState.infoMessage!, isError: false),
         ],
         const SizedBox(height: 16),
         FilledButton.icon(
