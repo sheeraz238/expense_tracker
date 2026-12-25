@@ -1,4 +1,5 @@
 # PocketLedger
+> **Note:** This public repository showcases the v1 architecture of PocketLedger (offline-first Flutter, Riverpod, Drift, Supabase, integer minor-unit math). The commercial v2 release (Pro tier, cloud sync & AI voice) is maintained privately.
 
 Offline-first Flutter expense tracker for logging spending in under three seconds, tracking recurring bills and monthly budgets in USD, EUR, GBP, and PKR, and syncing to Supabase when a connection is available.
 
