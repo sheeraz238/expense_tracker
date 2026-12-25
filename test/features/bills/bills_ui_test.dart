@@ -100,6 +100,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(dueDayDropdown);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Day 15').last,
+      -200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Day 15').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Add Bill'));
