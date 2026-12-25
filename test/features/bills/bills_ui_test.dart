@@ -101,7 +101,7 @@ void main() {
     await tester.tap(dueDayDropdown);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Day 15').last,
+      find.text('Day 15'),
       -200,
       scrollable: find.byType(Scrollable).last,
     );
